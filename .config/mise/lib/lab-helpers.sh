@@ -1,0 +1,42 @@
+# shellcheck shell=bash
+# Source this from every task that talks to Kubernetes.
+set -euo pipefail
+
+cd "${MISE_PROJECT_ROOT:?Run this task through mise}"
+export KUBECONFIG="$PWD/.kube/config"
+
+# Helm must use the same cluster we check below.
+unset HELM_KUBEAPISERVER HELM_KUBETOKEN HELM_KUBECONTEXT HELM_KUBECAFILE
+unset HELM_KUBEASUSER HELM_KUBEASGROUPS HELM_KUBEINSECURE_SKIP_TLS_VERIFY HELM_KUBETLS_SERVER_NAME
+
+registry_name="$LAB_CLUSTER-registry"
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+local_docker() {
+  local endpoint
+  endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
+  [[ "$endpoint" == unix://* ]] || fail "Use a local Docker socket."
+  docker info >/dev/null
+}
+
+check_registry_owner() {
+  local owner
+  owner=$(docker inspect -f '{{index .Config.Labels "lab"}}' "$registry_name")
+  [[ "$owner" == "$LAB_CLUSTER" ]] || fail "Registry $registry_name belongs to another project"
+}
+
+check_cluster() {
+  local endpoint
+  [[ -s "$KUBECONFIG" && "$(kubectl config current-context)" == "kind-$LAB_CLUSTER" ]] ||
+    fail "Expected kind-$LAB_CLUSTER in $KUBECONFIG. Run mise run setup:k8s-cluster."
+
+  endpoint=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+  [[ "$endpoint" =~ ^https://127\.0\.0\.1:[0-9]+$ ]] || fail "Unexpected Kubernetes endpoint"
+
+  [[ "$(kubectl get namespace kube-system -o jsonpath='{.metadata.uid}')" == "$(cat .kube/uid)" ]] ||
+    fail "Cluster identity changed. Check the local environment."
+}

@@ -1,0 +1,4 @@
+/.kube/
+/.lab/
+/.env
+.DS_Store

@@ -1,0 +1,40 @@
+[tools]
+kind = "latest"
+kubectl = "latest"
+helm = "latest"
+jq = "latest"
+yq = "latest"
+go = "latest"
+shellcheck = "latest"
+
+[env]
+KUBECONFIG = "{{config_root}}/.kube/config"
+LAB_CLUSTER = "kafka-migration"
+REGISTRY = "localhost:5012"
+
+NODE_IMAGE = "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5"
+REGISTRY_IMAGE = "registry:3.1.2@sha256:ddf754342cfc8acc51a56d5d0ab6af06826461864460636d8bd5c546dab2a7b8"
+
+# Read-only tasks can share this prerequisite. Tasks that mutate the lab
+# check the cluster in their own process before taking action.
+[tasks."check:k8s-cluster"]
+  description = "Check the kind context, local endpoint and cluster identity"
+  hide = true
+  quiet = true
+  shell = "bash -c"
+  run = '''
+  source .config/mise/lib/lab-helpers.sh
+  check_cluster
+  '''
+
+[tasks.setup]
+  description = "Provision the migration lab"
+  run = [
+    { task = "setup:k8s-cluster" },
+  ]
+
+[tasks.verify]
+  description = "Check the lab"
+  run = [
+    { task = "verify:k8s-cluster" },
+  ]
