@@ -1,0 +1,9 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fast
+provisioner: rancher.io/local-path
+reclaimPolicy: Delete
+# Leaves the volume unbound until the pod is scheduled, so a claim cannot pin a
+# broker to a node before the scheduler has applied the anti-affinity rule.
+volumeBindingMode: WaitForFirstConsumer

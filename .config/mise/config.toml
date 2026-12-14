@@ -31,10 +31,12 @@ REGISTRY_IMAGE = "registry:3.1.2@sha256:ddf754342cfc8acc51a56d5d0ab6af0682646186
   description = "Provision the migration lab"
   run = [
     { task = "setup:k8s-cluster" },
+    { task = "setup:legacy-kafka" },
   ]
 
 [tasks.verify]
   description = "Check the lab"
   run = [
     { task = "verify:k8s-cluster" },
+    { task = "verify:legacy-kafka" },
   ]
