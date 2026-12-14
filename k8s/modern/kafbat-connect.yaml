@@ -1,0 +1,19 @@
+# Strimzi restricts the Connect API to its workers and operator by default.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kafbat-connect
+spec:
+  podSelector:
+    matchLabels:
+      strimzi.io/kind: KafkaMirrorMaker2
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: lab
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: kafbat
+      ports:
+        - {protocol: TCP, port: 8083}

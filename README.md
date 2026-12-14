@@ -44,6 +44,9 @@ CLI to create `points-earned` and `page-views` with six partitions each.
 
 ## Run both streams
 
+In a second terminal, run `mise run kafbat:port-forward` and open
+[Kafbat](http://127.0.0.1:8080) in a browser before starting traffic.
+
 ```sh
 mise run consumers:start
 mise run producers:start
@@ -76,6 +79,23 @@ with the two [KafkaTopic resources](k8s/modern/topics.yaml). These files specify
 replication, minimum ISR, retention and partition counts. The Topic Operator
 reconciles them. Inspect the observed generation and conditions with
 `mise exec -- kubectl -n modern get kafkatopic -o yaml`.
+
+## Mirror and inspect
+
+Start the consumers and producers first. Once the streams have history, run
+`mise run mirrormaker2:start`. If the port forward stops, restart it and refresh Kafbat.
+Inspect topics, groups and Connect tasks. The [Kafbat setup task](.config/mise/tasks/setup/kafbat.sh)
+includes the Helm values and attaches each Connect endpoint to its destination
+cluster. Kafbat is read-only. Strimzi owns the connectors.
+
+Each topic has two MirrorMaker 2 instances. For example, `points-earned-forward`
+copies data from legacy to KRaft and `points-earned-reverse` handles the return
+path. Only one direction runs at a time. The [template](k8s/kafka-mirrormaker2-replication.yaml)
+preserves topic names and reads committed events. Config and ACL copying
+are disabled. The source remains
+authoritative until the writer moves. Short checkpoint intervals and a mapping
+for each record trade throughput for precision. Checkpoint translation can
+still replay events.
 
 ## Limits
 

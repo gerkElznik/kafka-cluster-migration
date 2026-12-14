@@ -67,3 +67,20 @@ verify_retired() {
   kubectl get pvc -n kafka -o json | jq -e '
     ([.items[] | select(.status.phase == "Bound")] | length) == 6' >/dev/null
 }
+
+require_open() {
+  local marker
+  marker=$(kubectl get configmap -n lab closing --ignore-not-found -o name)
+  [[ -z $marker ]] || fail "Rollback window closed"
+}
+
+# The API server grants a single operator the right to change the topology.
+lock_transition() {
+  kubectl create configmap -n lab transition-lock --from-literal="task=$0" >/dev/null ||
+    fail "Another change is in progress. Inspect the transition-lock ConfigMap."
+  trap unlock_transition EXIT
+}
+
+unlock_transition() {
+  kubectl delete configmap -n lab transition-lock >/dev/null
+}
