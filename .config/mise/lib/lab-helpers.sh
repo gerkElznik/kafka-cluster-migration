@@ -41,9 +41,18 @@ check_cluster() {
     fail "Cluster identity changed. Check the local environment."
 }
 
+# Fail on unset or empty placeholders before sending YAML to Kubernetes.
+render_manifest() {
+  TEMPLATE="$1" yq -n 'load_str(strenv(TEMPLATE)) | envsubst(nu, ne)'
+}
+
 legacy_cli() {
   kubectl exec -n kafka kafka-0 -- \
     env JMX_PORT= KAFKA_HEAP_OPTS=-Xmx128M LOG_DIR=/tmp "$@"
+}
+
+sql() {
+  kubectl exec -n lab postgres-0 -- psql -U postgres -Atq -v ON_ERROR_STOP=1 -c "$1"
 }
 
 legacy_state() {

@@ -32,6 +32,7 @@ REGISTRY_IMAGE = "registry:3.1.2@sha256:ddf754342cfc8acc51a56d5d0ab6af0682646186
   run = [
     { task = "setup:k8s-cluster" },
     { task = "setup:legacy-kafka" },
+    { task = "setup:postgres-and-apps" },
   ]
 
 [tasks.verify]
@@ -39,4 +40,5 @@ REGISTRY_IMAGE = "registry:3.1.2@sha256:ddf754342cfc8acc51a56d5d0ab6af0682646186
   run = [
     { task = "verify:k8s-cluster" },
     { task = "verify:legacy-kafka" },
+    { task = "verify:postgres-and-apps" },
   ]

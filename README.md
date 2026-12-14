@@ -24,6 +24,8 @@ Docker host. The Docker registry binds to loopback on port 5012. Run
 `mise exec -- kubectl get nodes` to use this checkout’s kubeconfig.
 
 Check available Docker disk space before a long run.
+Kafka requests 20 GiB per broker and PostgreSQL requests 50 GiB. The local
+provisioner shares the host disk. The lab keeps every SQL receipt.
 
 **Cleanup** — `mise run teardown` deletes the project cluster, volumes and registry.
 
@@ -39,6 +41,32 @@ retains 180 seconds for shutdown and requests 20 GiB per broker for sustained ru
 The local registry preserves the original image pull policy.
 The [legacy Kafka task](.config/mise/tasks/setup/legacy-kafka.sh) uses Kafka's
 CLI to create `points-earned` and `page-views` with six partitions each.
+
+## Run both streams
+
+```sh
+mise run consumers:start
+mise run producers:start
+mise run apps:status
+mise run producers:stop
+mise run consumers:stop
+```
+
+Each producer schedules 5,000 JSON events per second across 4,096 keys. Each
+group has six members. Leave the consumers running until the SQL receipts
+catch up. Start and stop preserve the sequence within the life of this lab.
+Stop producers when idle. Ten minutes generates six million events.
+
+* Loyalty points uses a transactional producer and a unique credit per event.
+* Page views disables producer idempotence and increments a counter per delivery.
+  Its sequence is for ordering and verification. A replay can increment twice.
+
+Readers apply [a SQL batch](sql/schema.sql) in PostgreSQL 18 before committing Kafka offsets.
+The [PostgreSQL StatefulSet](k8s/apps/postgres.yaml) mounts the claim at
+`/var/lib/postgresql` so the image can use its versioned data directory.
+Run `mise run verify:postgres-and-apps` to check the live database and schema.
+The database trusts connections inside this disposable lab. Inspect it with
+`mise exec -- kubectl -n lab exec -it postgres-0 -- psql -U postgres`.
 
 ## Limits
 
