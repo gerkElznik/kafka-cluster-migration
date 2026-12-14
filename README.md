@@ -9,7 +9,7 @@ missing events, replays and gaps of 30 seconds or more.
 
 Use Docker with a local socket and [mise](https://mise.jdx.dev/). Before trusting
 the checkout, review the [mise configuration](.config/mise/config.toml) for the
-tools and task order. Each [setup task](.config/mise/tasks/setup)
+tools, chart versions and task order. Each [setup task](.config/mise/tasks/setup)
 shows the commands for one stage of the walkthrough.
 
 ```sh
@@ -67,6 +67,15 @@ The [PostgreSQL StatefulSet](k8s/apps/postgres.yaml) mounts the claim at
 Run `mise run verify:postgres-and-apps` to check the live database and schema.
 The database trusts connections inside this disposable lab. Inspect it with
 `mise exec -- kubectl -n lab exec -it postgres-0 -- psql -U postgres`.
+
+## The destination
+
+Strimzi 1.4.0 manages Kafka 4.4.0 in the `modern` namespace. Each zone hosts
+a dedicated controller and broker. Compare the legacy topic creation command
+with the two [KafkaTopic resources](k8s/modern/topics.yaml). These files specify
+replication, minimum ISR, retention and partition counts. The Topic Operator
+reconciles them. Inspect the observed generation and conditions with
+`mise exec -- kubectl -n modern get kafkatopic -o yaml`.
 
 ## Limits
 
