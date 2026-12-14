@@ -35,6 +35,28 @@ func TestCheckpoint(t *testing.T) {
 	}
 }
 
+func TestDuplicateCannotFillHole(t *testing.T) {
+	c := coverage{seen: make([]bool, 4)}
+	for _, n := range []int64{1, 1, 3} {
+		if err := c.add(makeEvent(views, n, 123)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c.copies != 1 || c.complete() == nil {
+		t.Fatal("missed missing event 2")
+	}
+	if c.add(makeEvent(points, 2*keys+1, 1)) == nil {
+		t.Fatal("accepted unexpected event")
+	}
+}
+
+func TestOrder(t *testing.T) {
+	c := coverage{seen: make([]bool, keys+2)}
+	if c.add(makeEvent(views, keys+1, 1)) == nil {
+		t.Fatal("accepted sequence 2 before sequence 1")
+	}
+}
+
 func TestSchedule(t *testing.T) {
 	if due(1, 30000001) != 150000 {
 		t.Fatal("incorrect backlog")

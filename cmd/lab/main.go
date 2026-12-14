@@ -104,6 +104,8 @@ func main() {
 	defer db.Close(context.Background())
 	topic := os.Getenv("TOPIC")
 	switch os.Args[1] {
+	case "audit":
+		must(audit(ctx, db, os.Args[2:]))
 	case "inspect":
 		must(inspect(ctx, db, os.Args[2:]))
 	case "producer":

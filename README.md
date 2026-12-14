@@ -155,6 +155,63 @@ steps as the individual tasks. Run only one transition at a time. If a
 transition fails, inspect both sides before retrying. A direct write to the
 destination makes switching back without a verified return path unsafe.
 
+## Rehearse failures and verify the results
+
+With both streams running on legacy and both forward mirrors caught up, try
+these before the first move. Allow the groups to recover between drills.
+
+```sh
+mise run test:stalled-replication
+mise run test:out-of-order-event
+mise run test:consumer-replay points-earned
+mise run test:consumer-replay page-views
+```
+
+The stalled-mirror drill pauses the `points-earned` connector, measures the diverging
+tails and checks the refusal before resuming. The order test runs a stale
+write inside a rolled-back transaction. The replay test crashes one pod
+between a single SQL commit and its offset commit. Check the **same Kafka
+offset** twice in the receipts. Expect one credit or two view increments.
+Each start of the loyalty producer also aborts its first Kafka batch and retries
+the scheduled IDs. All readers and mirrors use read-committed isolation.
+
+`mise run apps:status` samples the last second. `sent_s` counts acknowledged
+messages, `fresh_s` counts new results and `unapplied` estimates outstanding
+events. A handoff requires at least 4,500 acknowledgments/second over two
+seconds. We allow a difference of 10,000 in the latest event numbers per
+partition and 5,000 local offsets for live progress checks. The final
+checkpoint and frozen tail checks require equality.
+
+After the moves, use `mise run verify:handoff-timing`. Each row reports a handoff
+and a stream, including the unaffected stream. The six gaps are in partition
+order. Latencies are p50, p95 and p99 milliseconds from scheduled input to
+the SQL batch timestamp. The largest acknowledgment delay includes sender
+backpressure. The query covers a second before each operation through two
+seconds after it. Missing samples or a gap of 30 seconds fail the check.
+Run the drills outside those intervals.
+
+After stopping producers, leave readers up for `mise run verify:final-results`.
+The migration verifier reads the destination through fixed offsets without joining
+either group. It validates keys, sequences, payloads, scheduled timestamps
+and every expected ID. Unexpected Kafka copies fail this rehearsal. SQL
+replays are counted separately. The business tables must agree with
+the protected credits and the full count of delivered views.
+
+The migration tasks share a lock in the lab namespace. If an operator is
+interrupted, inspect the lock, handoffs table, live deployments and connector
+states before recovery. An incomplete measurement stays visible. Keep the
+cluster and SQL evidence intact when a check fails.
+
+If a final checkpoint fails before the destination readers start, the task
+records a refused handoff and restarts the original group. Check that all
+six original members have recovered, then rerun `verify:replication` with
+the topic name before retrying. The refused attempt stays in the timing report.
+On a loyalty retry, the task pauses checkpoint emission while another 10,000
+events are acknowledged. It keeps data replication and the readers running,
+then requests a fresh translation after the group drains. This can increase
+replay. Only loyalty can safely suppress old events. Page views keeps its
+normal cadence and refuses a position that would revisit a stale sequence.
+
 ## Limits
 
 The schedule simulates retryable input. A real caller must keep requests
