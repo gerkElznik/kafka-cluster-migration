@@ -212,6 +212,32 @@ then requests a fresh translation after the group drains. This can increase
 replay. Only loyalty can safely suppress old events. Page views keeps its
 normal cadence and refuses a position that would revisit a stale sequence.
 
+## Close the rollback window
+
+These are explicit steps. Leave both applications running on KRaft.
+
+```sh
+mise run mirrormaker2:stop
+mise run decommission:legacy-kafka
+mise run producers:stop
+mise run verify:final-results
+mise run consumers:stop
+```
+
+The first task captures an acknowledged prefix per topic and checks that
+both Kafka logs and SQL contain every expected ID through it. It then
+stops replication. Once this starts, rollback is disabled.
+
+The second task requires that acceptance record for this lab. It removes
+obsolete Kafbat connections, scales the mirror workers down and stops Kafka
+before ZooKeeper. It retains six legacy claims and checks for fresh effects
+on all twelve destination partitions. Repeated setup preserves retirement.
+
+To keep both clusters for inspection, skip the first two commands. After
+stopping the applications, `consumers:start` followed by `producers:start`
+resumes on the current serving clusters. A fresh walkthrough starts with
+a new lab. Teardown permanently removes the old one.
+
 ## Limits
 
 The schedule simulates retryable input. A real caller must keep requests
