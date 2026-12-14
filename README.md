@@ -71,6 +71,11 @@ Run `mise run verify:postgres-and-apps` to check the live database and schema.
 The database trusts connections inside this disposable lab. Inspect it with
 `mise exec -- kubectl -n lab exec -it postgres-0 -- psql -U postgres`.
 
+The `kafka-migration-verifier` deployment runs checks on demand inside kind.
+It reads committed Kafka records, group offsets and MirrorMaker checkpoints
+and compares them with PostgreSQL. It stays idle between checks and never
+joins an application consumer group.
+
 ## The destination
 
 Strimzi 1.4.0 manages Kafka 4.4.0 in the `modern` namespace. Each zone hosts
@@ -96,6 +101,33 @@ are disabled. The source remains
 authoritative until the writer moves. Short checkpoint intervals and a mapping
 for each record trade throughput for precision. Checkpoint translation can
 still replay events.
+
+## Move one stream
+
+Leave the workload running. Replace `points-earned` with `page-views` to move
+the other stream.
+
+```sh
+mise run verify:replication points-earned
+mise run migrate:consumer-group points-earned
+mise run migrate:producer points-earned
+```
+
+1. Check six healthy partitions, recent data on both sides and a checkpoint
+   for every partition. The destination group must be idle.
+2. Drain the legacy readers. The migration verifier compares the last group commits
+   with MM2's upstream positions and the destination commits with its downstream
+   positions. It previews the next records without joining the group. Only then
+   does the destination group take over. Watch for replay.
+3. While the producer is still on legacy, the new readers follow the mirror.
+   The writer switch holds new dispatch at the sender, finishes pending work,
+   checks the final replicated events, stops the data connector, records the
+   target log ends and moves publishing to KRaft. The generator's clock keeps
+   running and it catches up in sequence.
+
+A blocked move requires investigation. Inspect `mise run apps:status`, the group in
+Kafbat and the affected task logs. Do not force an offset reset or resume an
+old publisher after direct writes begin. The sample stops on an ambiguous send.
 
 ## Limits
 
