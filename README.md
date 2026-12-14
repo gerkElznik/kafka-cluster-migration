@@ -129,6 +129,32 @@ A blocked move requires investigation. Inspect `mise run apps:status`, the group
 Kafbat and the affected task logs. Do not force an offset reset or resume an
 old publisher after direct writes begin. The sample stops on an ambiguous send.
 
+## Reverse replication and rollback
+
+Use `mise run test:replication-loop` to see the configuration that the validator
+refuses. With identical names, [MM2 cannot detect cycles](https://kafka.apache.org/44/javadoc/org/apache/kafka/connect/mirror/IdentityReplicationPolicy.html).
+Only one direction per topic may run. Opposite directions on different topics
+are fine.
+
+After the individual consumer and producer moves, run
+`mise run mirrormaker2:reverse points-earned` and `mise run verify:application-migration points-earned`.
+The return connector starts stopped. We set its **connector offsets** to the
+last positions before direct writes and read them back before starting it.
+This avoids mirroring old history back to its origin. The application group
+continues to use checkpoint translation.
+
+```sh
+mise run rollback:application points-earned
+mise run migrate:application points-earned
+mise run migrate:application page-views
+```
+
+The rollback really moves the group and publisher back, then restores forward
+replication for new data. The two convenience commands perform the same gated
+steps as the individual tasks. Run only one transition at a time. If a
+transition fails, inspect both sides before retrying. A direct write to the
+destination makes switching back without a verified return path unsafe.
+
 ## Limits
 
 The schedule simulates retryable input. A real caller must keep requests
