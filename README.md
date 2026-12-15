@@ -12,6 +12,11 @@ the checkout, review the [mise configuration](.config/mise/config.toml) for the
 tools, chart versions and task order. Each [setup task](.config/mise/tasks/setup)
 shows the commands for one stage of the walkthrough.
 
+`mise run walkthrough` prints the step-by-step commands for the whole
+exercise without contacting the cluster. For a fresh checkout, run
+`mise trust` and `mise install` first. The shorter setup below runs the
+provisioning steps together.
+
 ```sh
 mise trust
 mise install
