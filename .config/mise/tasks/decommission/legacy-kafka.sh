@@ -28,7 +28,7 @@ for stream in points-earned page-views; do
 done
 
 kubectl label namespace kafka migration-state=retiring --overwrite
-mise run setup:kafbat
+mise run setup:kafbat-ui
 
 # Stop the Connect workers before shutting down their brokers.
 for name in points-earned-forward points-earned-reverse page-views-forward page-views-reverse; do

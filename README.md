@@ -49,7 +49,7 @@ CLI to create `points-earned` and `page-views` with six partitions each.
 
 ## Run both streams
 
-In a second terminal, run `mise run kafbat:port-forward` and open
+In a second terminal, run `mise run kafbat-ui:port-forward` and open
 [Kafbat](http://127.0.0.1:8080) in a browser before starting traffic.
 
 ```sh
@@ -94,7 +94,7 @@ reconciles them. Inspect the observed generation and conditions with
 
 Start the consumers and producers first. Once the streams have history, run
 `mise run mirrormaker2:start`. If the port forward stops, restart it and refresh Kafbat.
-Inspect topics, groups and Connect tasks. The [Kafbat setup task](.config/mise/tasks/setup/kafbat.sh)
+Inspect topics, groups and Connect tasks. The [Kafbat setup task](.config/mise/tasks/setup/kafbat-ui.sh)
 includes the Helm values and attaches each Connect endpoint to its destination
 cluster. Kafbat is read-only. Strimzi owns the connectors.
 

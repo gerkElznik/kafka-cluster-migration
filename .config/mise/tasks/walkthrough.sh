@@ -31,7 +31,7 @@ ${step}1. 🧱 Provision kind, ZooKeeper and Kafka, PostgreSQL, Strimzi and Kafb
 
 ${step}2. 🚀 Start both applications on legacy${reset}
    Start the Kafbat port forward in a second terminal.
-   mise run kafbat:port-forward
+   mise run kafbat-ui:port-forward
 
    Open http://127.0.0.1:8080 in a browser, then continue in the first terminal.
    mise run consumers:start

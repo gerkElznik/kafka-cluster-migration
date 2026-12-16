@@ -37,7 +37,7 @@ KAFBAT_CHART_VERSION = "1.6.5"
     { task = "setup:legacy-kafka" },
     { task = "setup:postgres-and-apps" },
     { task = "setup:modern-kafka" },
-    { task = "setup:kafbat" },
+    { task = "setup:kafbat-ui" },
   ]
 
 [tasks.verify]

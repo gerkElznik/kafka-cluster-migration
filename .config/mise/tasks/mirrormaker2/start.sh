@@ -30,4 +30,4 @@ kubectl wait -n modern \
   --for=condition=Ready \
   --timeout=5m
 
-mise run setup:kafbat
+mise run setup:kafbat-ui
