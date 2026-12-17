@@ -51,3 +51,5 @@ EOF
 done
 
 mise run verify:k8s-cluster
+
+printf '\nk9s --context %q --kubeconfig %q\n' "kind-$LAB_CLUSTER" "$KUBECONFIG"
