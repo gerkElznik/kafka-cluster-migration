@@ -104,9 +104,13 @@ path. Only one direction runs at a time. The [template](k8s/kafka-mirrormaker2-r
 preserves topic names and reads committed events. It was decided to use
 exactly-once replication in MirrorMaker 2 to prevent duplicate records during
 connector recovery. Config and ACL copying are disabled. The source remains
-authoritative until the writer moves. Short checkpoint intervals and a mapping
-for each record trade throughput for precision. Checkpoint translation can
-still replay events.
+authoritative until the writer moves.
+
+The same event can have different offsets on the two clusters. For each
+partition, a MirrorMaker 2 **checkpoint** maps the consumer group's committed
+offset on the source to the offset where it can resume on the destination.
+Short checkpoint intervals and a mapping for each record trade throughput
+for precision. Readers may still replay some events.
 
 ## Move one stream
 
@@ -130,6 +134,13 @@ mise run migrate:producer points-earned
    checks the final replicated events, stops the data connector, records the
    target log ends and moves publishing to KRaft. The generator's clock keeps
    running and it catches up in sequence.
+
+For `points-earned`, checkpoint updates pause for 10,000 acknowledged events
+(about two seconds) while readers and replication continue. This helps the
+final offset on each partition translate to a newer position when checkpoints
+resume after the readers stop. The gap can increase replay, but duplicate
+credits are suppressed. `page-views` counts replays, so it keeps the normal
+checkpoint schedule and rejects stale sequences.
 
 A blocked move requires investigation. Inspect `mise run apps:status`, the group in
 Kafbat and the affected task logs. Do not force an offset reset or resume an
@@ -217,11 +228,6 @@ If a final checkpoint fails before the destination readers start, the task
 records a refused handoff and restarts the original group. Check that all
 six original members have recovered, then rerun `verify:replication` with
 the topic name before retrying. The refused attempt stays in the timing report.
-On a loyalty retry, the task pauses checkpoint emission while another 10,000
-events are acknowledged. It keeps data replication and the readers running,
-then requests a fresh translation after the group drains. This can increase
-replay. Only loyalty can safely suppress old events. Page views keeps its
-normal cadence and refuses a position that would revisit a stale sequence.
 
 ## Close the rollback window
 

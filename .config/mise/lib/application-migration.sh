@@ -124,45 +124,49 @@ resume_original() {
 }
 
 move_readers() {
-  local task=$1 before began retry=false
+  local task=$1 before began stop_step=''
 
   require_open
   check_direction
   lab_heading "🔄 Moving consumer group ${topic}-readers from $writer to $dest"
   echo "All six readers keep the same topic and group ID."
   echo "The producer stays on $writer. MirrorMaker 2 copies $topic to $dest."
+  echo "Offsets can differ between clusters. For each partition, a checkpoint maps"
+  echo "the group's committed offset on $writer to where it can resume on $dest."
   require_live
   mirror_ready "$flow"
   inspect ready
 
-  # A retry can widen the replay window. Only loyalty credits can absorb replays.
-  if [[ $topic == points-earned && $(sql "
-    SELECT phase FROM handoffs WHERE stream = '$topic' ORDER BY id DESC LIMIT 1
-  ") == refused ]]; then
-    retry=true
-    lab_note "Retrying with a fresh checkpoint after 10,000 more events."
+  # Give the final translation room to advance. Only loyalty can absorb replays.
+  if [[ $topic == points-earned ]]; then
+    lab_note "1. Pausing checkpoint updates until Kafka acknowledges 10,000 more events"
+    echo "   This takes about 2 seconds. Readers and data replication keep running."
+    trap 'set_state "$flow" checkpointConnector running; unlock_transition' EXIT
     set_state "$flow" checkpointConnector paused
     before=$(sql "SELECT sent FROM streams WHERE topic = '$topic'")
     await_sql "sent >= $before + 10000"
+    stop_step='2. '
   fi
 
   begin_phase readers
   began=$SECONDS
-  lab_heading "Stopping readers on $writer to capture their final offsets"
+  lab_heading "${stop_step}Stopping all six consumers on $writer to capture their final offsets"
   kubectl scale -n lab "$consumer" --replicas=0
   kubectl wait -n lab pod -l "app=$topic-consumer" --for=delete --timeout=25s
 
-  # Check the translated offsets both before and after freezing checkpoints.
-  if [[ $retry == true ]]; then
+  if [[ $topic == points-earned ]]; then
+    lab_heading "3. Resuming checkpoint updates so MirrorMaker 2 can translate those offsets"
     set_state "$flow" checkpointConnector running
+    trap unlock_transition EXIT
   fi
+
+  # Check the translated offsets both before and after freezing checkpoints.
   lab_heading "Checking for an exact checkpoint match on all six partitions"
   inspect handoff || resume_original running "$task"
   set_state "$flow" checkpointConnector stopped
   inspect handoff || resume_original stopped "$task"
 
   lab_heading "Switching $consumer to CLUSTER=$dest, RESUME=true"
-  echo "The readers will resume on $dest at the offsets translated by MirrorMaker 2."
   kubectl set env -n lab "$consumer" CLUSTER="$dest" RESUME=true
   kubectl scale -n lab "$consumer" --replicas=6
   inspect active
