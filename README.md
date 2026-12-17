@@ -101,8 +101,9 @@ cluster. Kafbat is read-only. Strimzi owns the connectors.
 Each topic has two MirrorMaker 2 instances. For example, `points-earned-forward`
 copies data from legacy to KRaft and `points-earned-reverse` handles the return
 path. Only one direction runs at a time. The [template](k8s/kafka-mirrormaker2-replication.yaml)
-preserves topic names and reads committed events. Config and ACL copying
-are disabled. The source remains
+preserves topic names and reads committed events. It was decided to use
+exactly-once replication in MirrorMaker 2 to prevent duplicate records during
+connector recovery. Config and ACL copying are disabled. The source remains
 authoritative until the writer moves. Short checkpoint intervals and a mapping
 for each record trade throughput for precision. Checkpoint translation can
 still replay events.
@@ -135,6 +136,11 @@ Kafbat and the affected task logs. Do not force an offset reset or resume an
 old publisher after direct writes begin. The sample stops on an ambiguous send.
 
 ## Reverse replication and rollback
+
+Forward replication is sufficient when the migration is considered irreversible
+once producers switch to the destination. This migration maintains a rollback
+window by replicating new writes back to the original cluster until the
+destination has been validated and the legacy cluster can be retired.
 
 Use `mise run test:replication-loop` to see the configuration that the validator
 refuses. With identical names, [MM2 cannot detect cycles](https://kafka.apache.org/44/javadoc/org/apache/kafka/connect/mirror/IdentityReplicationPolicy.html).

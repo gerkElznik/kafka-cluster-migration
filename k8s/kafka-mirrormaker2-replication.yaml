@@ -18,6 +18,7 @@ spec:
     offsetStorageTopic: ${FLOW}-offsets
     statusStorageTopic: ${FLOW}-status
     config:
+      exactly.once.source.support: enabled
       offset.flush.interval.ms: 1000
       scheduled.rebalance.max.delay.ms: 1000
   mirrors:
@@ -30,6 +31,7 @@ spec:
         state: ${CONNECTOR_STATE}
         tasksMax: 3
         config:
+          exactly.once.support: required
           replication.policy.class: org.apache.kafka.connect.mirror.IdentityReplicationPolicy
           sync.topic.configs.enabled: false
           sync.topic.acls.enabled: false
