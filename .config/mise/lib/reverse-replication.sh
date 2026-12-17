@@ -65,6 +65,7 @@ enable_return_path() {
 
   require_open
   check_direction
+  lab_heading "🪞 Starting $topic replication ($writer → $dest)"
 
   boundary=$(kubectl get configmap -n lab "$topic-boundary" -o json)
   [[ $(jq -r '.data.origin' <<<"$boundary") == "$writer" ]] || fail "Missing boundary for $writer"
@@ -76,6 +77,7 @@ enable_return_path() {
   mirror=$(kubectl get kafkamirrormaker2 -n modern "$flow" -o json)
   if jq -e '.spec.mirrors[0].sourceConnector.state == "running"' <<<"$mirror" >/dev/null; then
     mirror_ready "$flow"
+    lab_success "$flow is already running."
     return
   fi
 
@@ -90,4 +92,5 @@ enable_return_path() {
   set_state "$flow" sourceConnector running
   set_state "$flow" checkpointConnector running
   mirror_ready "$flow"
+  lab_success "✅ $flow is running from the saved offsets."
 }

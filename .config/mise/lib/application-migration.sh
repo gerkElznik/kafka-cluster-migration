@@ -28,8 +28,24 @@ select_stream() {
 }
 
 inspect() {
-  kubectl exec -n lab deployment/kafka-migration-verifier -- \
-    /lab inspect "$1" "$topic" "$writer" "$dest"
+  local line
+  local -a check=(kubectl exec -n lab deployment/kafka-migration-verifier --
+    /lab inspect "$1" "$topic" "$writer" "$dest")
+
+  case "$1" in
+    ready)
+      "${check[@]}" | while IFS= read -r line; do
+        case "$line" in
+          "Gap by partition"*) lab_heading "$line" ;;
+          "PASS  "*) lab_success "✅ $line" ;;
+          *) printf '%s\n' "$line" ;;
+        esac
+      done
+      ;;
+    # The verifier can report the same mismatch every 400 ms.
+    handoff) "${check[@]}" 2>&1 | uniq >&2 ;;
+    *) "${check[@]}" ;;
+  esac
 }
 
 signal_writer() {
@@ -87,22 +103,34 @@ end_phase() {
 }
 
 resume_original() {
+  local checkpoint_state=$1 task=$2
+  lab_note "⚠️  Could not verify a safe checkpoint on $dest. Restoring readers on $writer." >&2
   sql "UPDATE handoffs SET phase = 'refused', finished = clock_timestamp() WHERE id = $phase_id"
 
   kubectl scale -n lab "$consumer" --replicas=6
-  if [[ $1 == stopped ]]; then
+  if [[ $checkpoint_state == stopped ]]; then
     set_state "$flow" checkpointConnector running
   fi
 
-  inspect ready
-  fail "No safe checkpoint. The original group resumed. Recheck the mirror before retrying."
+  inspect ready || fail "Could not confirm recovery on $writer. Run 'mise run apps:status' before retrying."
+  {
+    lab_note "Handoff stopped. All six $topic readers resumed on $writer."
+    echo "The checkpoint can lag behind the final commit. Check replication first."
+    lab_heading "  mise run verify:replication $topic"
+    echo "If it passes, retry the handoff."
+    lab_heading "  mise run $task $topic"
+  } >&2
+  exit 1
 }
 
 move_readers() {
-  local before began retry=false
+  local task=$1 before began retry=false
 
   require_open
   check_direction
+  lab_heading "🔄 Moving consumer group ${topic}-readers from $writer to $dest"
+  echo "All six readers keep the same topic and group ID."
+  echo "The producer stays on $writer. MirrorMaker 2 copies $topic to $dest."
   require_live
   mirror_ready "$flow"
   inspect ready
@@ -112,6 +140,7 @@ move_readers() {
     SELECT phase FROM handoffs WHERE stream = '$topic' ORDER BY id DESC LIMIT 1
   ") == refused ]]; then
     retry=true
+    lab_note "Retrying with a fresh checkpoint after 10,000 more events."
     set_state "$flow" checkpointConnector paused
     before=$(sql "SELECT sent FROM streams WHERE topic = '$topic'")
     await_sql "sent >= $before + 10000"
@@ -119,6 +148,7 @@ move_readers() {
 
   begin_phase readers
   began=$SECONDS
+  lab_heading "Stopping readers on $writer to capture their final offsets"
   kubectl scale -n lab "$consumer" --replicas=0
   kubectl wait -n lab pod -l "app=$topic-consumer" --for=delete --timeout=25s
 
@@ -126,15 +156,18 @@ move_readers() {
   if [[ $retry == true ]]; then
     set_state "$flow" checkpointConnector running
   fi
-  inspect handoff || resume_original running
+  lab_heading "Checking for an exact checkpoint match on all six partitions"
+  inspect handoff || resume_original running "$task"
   set_state "$flow" checkpointConnector stopped
-  inspect handoff || resume_original stopped
+  inspect handoff || resume_original stopped "$task"
 
+  lab_heading "Switching $consumer to CLUSTER=$dest, RESUME=true"
+  echo "The readers will resume on $dest at the offsets translated by MirrorMaker 2."
   kubectl set env -n lab "$consumer" CLUSTER="$dest" RESUME=true
   kubectl scale -n lab "$consumer" --replicas=6
   inspect active
   end_phase
-  echo "$topic readers now on $dest. Handoff took $((SECONDS - began)) seconds."
+  lab_success "✅ All six $topic readers are on $dest. Handoff took $((SECONDS - began)) seconds."
 }
 
 move_writer() {
@@ -142,6 +175,7 @@ move_writer() {
 
   require_open
   check_direction
+  lab_heading "Moving the $topic producer ($writer → $dest)"
   kubectl get kafkamirrormaker2 -n modern "$flow" -o json | jq -e '
     .metadata.generation == .status.observedGeneration and
     any(.status.connectors[];
@@ -161,6 +195,7 @@ move_writer() {
   # Drain outstanding writes, then stop replication at a verified log boundary.
   signal_writer pause
   await_sql paused
+  lab_heading "$dest log end offsets by partition (P0–P5)"
   inspect tail
   set_state "$flow" sourceConnector stopped
   ends=$(inspect tail)
@@ -180,5 +215,5 @@ YAML
   await_sql "writer = '$dest' AND NOT paused"
   await_sql "sent >= (extract(epoch FROM now()) * 1000000 - started) / 200 - 1000"
   end_phase
-  echo "$topic writer now on $dest. Handoff took $((SECONDS - began)) seconds."
+  lab_success "✅ The $topic producer is writing to $dest. Handoff took $((SECONDS - began)) seconds."
 }

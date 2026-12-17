@@ -13,7 +13,7 @@ lock_transition
 select_stream "${usage_topic:?}"
 [[ "$writer" == legacy ]] || fail "Already on KRaft"
 
-move_readers
+move_readers migrate:application
 move_writer
 
 # The new writer now feeds the return path.

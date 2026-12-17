@@ -15,11 +15,12 @@ mirrors_stopped
 
 if [[ $(legacy_state) == retired ]]; then
   verify_retired
-  echo "Legacy already retired"
+  lab_note "Legacy already retired"
   exit 0
 fi
 
 # Confirm both readers have moved before disconnecting legacy from Kafbat.
+lab_note "Retiring legacy Kafka and ZooKeeper while keeping their volumes"
 check_direct
 for stream in points-earned page-views; do
   kubectl get deployment -n lab "$stream-consumer" -o json | jq -e '
@@ -52,4 +53,4 @@ verify_retired
 check_direct
 kubectl label namespace kafka migration-state=retired --overwrite
 
-echo "Kafka and ZooKeeper offline. All twelve KRaft partitions are still delivering."
+lab_success "Kafka and ZooKeeper offline. All twelve KRaft partitions are still delivering."

@@ -6,6 +6,7 @@ set -euo pipefail
 source .config/mise/lib/lab-helpers.sh
 check_cluster
 
+lab_heading "Stopping both producers and checking pending writes"
 kubectl scale -n lab \
   deployment/points-earned-producer \
   deployment/page-views-producer \

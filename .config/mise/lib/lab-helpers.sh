@@ -3,6 +3,7 @@
 set -euo pipefail
 
 cd "${MISE_PROJECT_ROOT:?Run this task through mise}"
+source .config/mise/lib/lab-output.sh
 export KUBECONFIG="$PWD/.kube/config"
 
 # Helm must use the same cluster we check below.
@@ -10,11 +11,6 @@ unset HELM_KUBEAPISERVER HELM_KUBETOKEN HELM_KUBECONTEXT HELM_KUBECAFILE
 unset HELM_KUBEASUSER HELM_KUBEASGROUPS HELM_KUBEINSECURE_SKIP_TLS_VERIFY HELM_KUBETLS_SERVER_NAME
 
 registry_name="$LAB_CLUSTER-registry"
-
-fail() {
-  echo "$*" >&2
-  exit 1
-}
 
 local_docker() {
   local endpoint

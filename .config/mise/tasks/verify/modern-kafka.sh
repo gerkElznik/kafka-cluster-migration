@@ -38,3 +38,4 @@ kubectl exec -n modern "$broker" -c kafka -- /opt/kafka/bin/kafka-topics.sh \
     /Isr: *[0-9]+,[0-9]+,[0-9]+/ { healthy++ }
     END { exit topics != 2 || healthy != 12 }
   '
+lab_pass "Both KRaft topics are ready with three in-sync replicas per partition."

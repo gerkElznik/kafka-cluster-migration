@@ -12,5 +12,5 @@ select_stream "${usage_topic:?}"
 require_live
 check_direction
 mirror_ready "$flow" >/dev/null || fail "$flow needs both replication and checkpoint connectors running"
-echo "MirrorMaker 2 ($writer -> $dest) running 3 replication tasks and 1 checkpoint task"
+lab_heading "MirrorMaker 2 ($writer → $dest) running 3 replication tasks and 1 checkpoint task"
 inspect ready

@@ -15,3 +15,4 @@ kubectl get nodes -o json | jq -e '
 ' >/dev/null || fail "Expected one worker per zone"
 
 curl -fsS "http://$REGISTRY/v2/" >/dev/null
+lab_pass "The kind nodes and local registry are ready."

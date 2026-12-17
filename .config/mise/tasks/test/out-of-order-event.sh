@@ -4,10 +4,9 @@ set -euo pipefail
 #MISE description="Prove a stale unprotected view cannot change a newer result"
 
 source .config/mise/lib/lab-helpers.sh
-source .config/mise/lib/drill-output.sh
 check_cluster
 
-drill_heading "🔀 Out-of-order event (page-views)"
+lab_heading "🔀 Out-of-order event (page-views)"
 # Use a transaction and roll it back, including test rows and counter changes.
 kubectl exec -n lab -i postgres-0 -- psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;
@@ -39,4 +38,4 @@ END
 $$;
 ROLLBACK;
 SQL
-drill_pass "PostgreSQL rejected the stale page view."
+lab_pass "PostgreSQL rejected the stale page view."

@@ -82,7 +82,7 @@ mirror_ready() {
     )
   ' >/dev/null; do
     if ((SECONDS >= deadline)); then
-      echo "$name needs three replication tasks and one checkpoint task" >&2
+      lab_note "$name needs three replication tasks and one checkpoint task" >&2
       return 1
     fi
     sleep 1

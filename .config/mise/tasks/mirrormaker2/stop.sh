@@ -12,10 +12,11 @@ load_acceptance
 
 if [[ -n $accepted ]]; then
   mirrors_stopped
-  echo "Rollback window already closed"
+  lab_note "Rollback window already closed"
   exit 0
 fi
 
+lab_note "🔒 Closing the rollback window for both topics"
 check_direct
 mise run verify:handoff-timing
 
@@ -45,4 +46,4 @@ mirrors_stopped
 check_direct
 kubectl create configmap -n lab accepted --from-literal="uid=$postgres_uid"
 
-echo "Mirroring stopped. Both applications are processing new records on KRaft."
+lab_success "Mirroring stopped. Both applications are processing new records on KRaft."

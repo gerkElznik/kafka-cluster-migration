@@ -31,3 +31,4 @@ schema_ready=$(sql "
   WHERE topic IN ('points-earned', 'page-views')
 ")
 [[ $schema_ready == t ]] || fail "Missing workload schema"
+lab_pass "The database, workload schema and verifier are ready."

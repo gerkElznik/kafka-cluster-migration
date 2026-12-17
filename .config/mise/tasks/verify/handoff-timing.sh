@@ -6,5 +6,7 @@ set -euo pipefail
 
 source .config/mise/lib/lab-helpers.sh
 
+lab_heading "Handoff timing and processing gaps"
 kubectl exec -n lab -i postgres-0 -- \
   psql -U postgres -v ON_ERROR_STOP=1 -P pager=off < sql/report.sql
+lab_pass "All partition gaps were under 30 seconds."

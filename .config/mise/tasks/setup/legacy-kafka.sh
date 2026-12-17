@@ -8,10 +8,11 @@ check_cluster
 
 state=$(legacy_state)
 if [[ -n $state ]]; then
-  echo "Legacy is $state. Skipping source provisioning."
+  lab_note "Legacy is $state. Skipping source provisioning."
   exit 0
 fi
 
+lab_heading "Setting up ZooKeeper and legacy Kafka"
 local_docker
 image="$REGISTRY/legacy-kafka:2.8.2"
 docker build -q -t "$image" images/legacy

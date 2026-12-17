@@ -13,7 +13,7 @@ lock_transition
 select_stream "${usage_topic:?}"
 [[ "$writer" == modern ]] || fail "Already on legacy"
 
-move_readers
+move_readers rollback:application
 move_writer
 
 # The new writer now feeds the return path.

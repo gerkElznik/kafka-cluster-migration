@@ -4,10 +4,9 @@ set -euo pipefail
 #MISE description="Prove that an overlapping mirror would be refused before deployment"
 
 source .config/mise/lib/lab-helpers.sh
-source .config/mise/lib/drill-output.sh
 source .config/mise/lib/mirrormaker2.sh
 
-drill_heading "🔁 Replication loop simulation"
+lab_heading "🔁 Replication loop simulation"
 cat <<'TEXT'
 Both clusters use the same topic name. If forward and reverse replication
 ran at the same time, the same records could circulate indefinitely.
@@ -33,7 +32,7 @@ fixture=$(render_mirror points-earned forward running | yq -o=json '{"items": [.
 safe_direction points-earned points-earned-forward <<<"$fixture"
 
 if safe_direction points-earned points-earned-reverse <<<"$fixture"; then
-  drill_fail "safe_direction() allowed both directions for points-earned."
+  fail "safe_direction() allowed both directions for points-earned."
 fi
 
-drill_pass "safe_direction() blocked the reverse mirror during forward replication."
+lab_pass "safe_direction() blocked the reverse mirror during forward replication."

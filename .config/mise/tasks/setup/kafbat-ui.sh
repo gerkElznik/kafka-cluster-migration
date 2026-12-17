@@ -6,6 +6,7 @@ set -euo pipefail
 source .config/mise/lib/lab-helpers.sh
 check_cluster
 
+lab_heading "Configuring Kafbat UI"
 kubectl apply -n modern -f k8s/modern/kafbat-connect.yaml
 
 # Each Connect endpoint belongs to the cluster receiving the mirrored records.

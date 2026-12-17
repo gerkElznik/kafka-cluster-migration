@@ -6,6 +6,7 @@ set -euo pipefail
 source .config/mise/lib/lab-helpers.sh
 check_cluster
 
+lab_heading "Setting up Strimzi and the KRaft cluster"
 helm upgrade --repo https://strimzi.io/charts/ strimzi strimzi-kafka-operator \
   --version "$STRIMZI_CHART_VERSION" \
   --namespace modern \

@@ -6,6 +6,7 @@ set -euo pipefail
 source .config/mise/lib/lab-helpers.sh
 local_docker
 
+lab_heading "Setting up the $LAB_CLUSTER kind cluster and local registry"
 # Reuse only the kind cluster created by this checkout.
 mkdir -p .kube
 clusters=$(kind get clusters)
@@ -52,4 +53,5 @@ done
 
 mise run verify:k8s-cluster
 
-printf '\nk9s --context %q --kubeconfig %q\n' "kind-$LAB_CLUSTER" "$KUBECONFIG"
+echo
+lab_heading "$(printf 'k9s --context %q --kubeconfig %q' "kind-$LAB_CLUSTER" "$KUBECONFIG")"

@@ -7,6 +7,7 @@ source .config/mise/lib/lab-helpers.sh
 check_cluster
 local_docker
 
+lab_heading "Setting up PostgreSQL and the application workloads"
 # Tag the binary by content so documentation edits never restart a workload.
 mkdir -p .lab/build
 CGO_ENABLED=0 GOOS=linux go build \

@@ -11,4 +11,4 @@ check_cluster
 lock_transition
 
 select_stream "${usage_topic:?}"
-move_readers
+move_readers migrate:consumer-group

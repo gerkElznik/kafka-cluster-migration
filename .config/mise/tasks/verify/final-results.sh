@@ -6,6 +6,7 @@ set -euo pipefail
 
 source .config/mise/lib/lab-helpers.sh
 
+lab_heading "Checking committed Kafka records and PostgreSQL results"
 [[ $(sql "SELECT bool_and(clean AND writer = 'modern') FROM streams") == t ]] ||
   fail "Stop both publishers on KRaft first"
 
@@ -20,4 +21,5 @@ until [[ $(sql "
 done
 
 kubectl exec -n lab deployment/kafka-migration-verifier -- /lab audit final
+lab_pass "Both topics match the scheduled events and expected SQL results."
 mise run verify:handoff-timing

@@ -8,7 +8,7 @@ source .config/mise/lib/lab-helpers.sh
 
 if [[ $(legacy_state) == retired ]]; then
   verify_retired
-  echo "Legacy retired. Six claims retained."
+  lab_pass "Legacy retired. Six claims retained."
   exit 0
 fi
 
@@ -28,3 +28,4 @@ for topic in points-earned page-views; do
       END { exit healthy != 6 }
     '
 done
+lab_pass "All 12 legacy partitions have three in-sync replicas."

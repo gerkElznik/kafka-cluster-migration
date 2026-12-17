@@ -6,6 +6,7 @@ set -euo pipefail
 source .config/mise/lib/lab-helpers.sh
 check_cluster
 
+lab_heading "Starting six readers per topic"
 kubectl scale -n lab \
   deployment/points-earned-consumer \
   deployment/page-views-consumer \
