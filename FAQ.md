@@ -60,6 +60,39 @@ before it commits the Kafka offset. The `mise run test:consumer-replay points-ea
 drill crashes a reader between those commits. Kafka delivers the record again,
 and the [primary key on `credits.event_id`](sql/schema.sql) prevents a second credit.
 
+## How are checkpoints used to move a consumer group between clusters?
+
+The same event can have different offsets on legacy and modern. For each
+partition, Apache Kafka's [MirrorMaker 2][checkpoints] records a **checkpoint**
+in an internal topic. It pairs the group's committed offset on the source
+with the offset where the group can resume on the destination.
+
+The [demo configuration](k8s/kafka-mirrormaker2-replication.yaml) also enables
+MirrorMaker 2 to write translated offsets to the destination's `__consumer_offsets`
+while the group has no active readers there.
+
+| Checkpoint connector setting | Kafka default | Demo |
+| --- | ---: | ---: |
+| `emit.checkpoints.interval.seconds` | 60 | 1 |
+| `sync.group.offsets.enabled` | `false` | `true` |
+| `sync.group.offsets.interval.seconds` | 60 | 1 |
+
+[Strimzi][connector-state] controls the checkpoint connector's state. The
+[migration script](.config/mise/lib/application-migration.sh) chooses when to
+pause, resume and stop it.
+
+For `points-earned`, the script pauses checkpoint updates while Kafka
+acknowledges 10,000 more events. Readers and replication keep running.
+It then stops the source readers and resumes checkpoint updates. This gives
+MirrorMaker 2 a newer position to translate but can increase replay.
+`points-earned` ignores duplicate credits. `page-views` counts every delivery,
+so the script skips the pause for that topic.
+
+For both topics, the script checks all six partitions before and after
+stopping the checkpoint connector. Each cluster's committed group offset
+must match its side of the checkpoint. If either check fails, the script
+restarts the readers on the source.
+
 ## How can replication be verified when offsets differ?
 
 For a live check, `mise run verify:replication points-earned` compares the
@@ -74,3 +107,5 @@ can hide a missing event paired with a duplicate.
 [isolation]: https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html
 [transactions]: https://cwiki.apache.org/confluence/spaces/KAFKA/pages/66854913/KIP-98%2B-%2BExactly%2BOnce%2BDelivery%2Band%2BTransactional%2BMessaging
 [offsets]: https://kafka.apache.org/40/implementation/distribution/
+[checkpoints]: https://kafka.apache.org/44/configuration/mirrormaker-configs/
+[connector-state]: https://github.com/strimzi/strimzi-kafka-operator/blob/main/documentation/modules/configuring/proc-manual-stop-pause-mirrormaker2-connector.adoc
