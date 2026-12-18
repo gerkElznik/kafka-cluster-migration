@@ -256,6 +256,12 @@ obsolete Kafbat connections, scales the mirror workers down and stops Kafka
 before ZooKeeper. It retains six legacy claims and checks for fresh effects
 on all twelve destination partitions. Repeated setup preserves retirement.
 
+After retirement and successful verification, the optional
+`mise run cleanup:mirrormaker2` removes the four mirrors and their
+[ten migration topics](FAQ.md#what-does-cleanupmirrormaker2-delete).
+It checks both application topics, then **permanently deletes the six legacy
+Kafka and ZooKeeper volumes**. Modern Kafka and PostgreSQL keep their volumes.
+
 To keep both clusters for inspection, skip the first two commands. After
 stopping the applications, `consumers:start` followed by `producers:start`
 resumes on the current serving clusters. A fresh walkthrough starts with

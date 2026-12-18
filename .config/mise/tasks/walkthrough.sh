@@ -84,6 +84,11 @@ ${step}8. ✅ Stop input, verify all records and stop the readers${reset}
    mise run verify:final-results
    mise run consumers:stop
 
-${danger}9. 🧹 Optional cleanup deletes the cluster, registry and all lab data${reset}
+${danger}9. 🧹 Optional cleanup after legacy retirement and successful verification${reset}
+   Permanently delete the six legacy volumes, four mirrors and ten migration topics.
+   Keep both modern application topics and PostgreSQL.
+   mise run cleanup:mirrormaker2
+
+${danger}10. Optional teardown deletes the cluster, registry and all lab data${reset}
    mise run teardown
 GUIDE

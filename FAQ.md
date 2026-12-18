@@ -133,6 +133,31 @@ application readers resume. Editing either ConfigMap can cause duplicates or gap
 Change the Strimzi resources directly. The operator can overwrite manual edits
 to the ConfigMaps it generates.
 
+## What does `cleanup:mirrormaker2` delete?
+
+Run `mise run cleanup:mirrormaker2` only after legacy retirement and successful
+final verification. It removes the four retired `KafkaMirrorMaker2` resources.
+Kubernetes removes their dependent resources, including the StrimziPodSets.
+The task also deletes ten Kafka topics on modern, five each for `points-earned`
+and `page-views`.
+
+| Topic | What it stored |
+| --- | --- |
+| `<topic>-forward-config` | Connector and task configurations |
+| `<topic>-forward-offsets` | Where the forward connectors could resume copying |
+| `<topic>-forward-status` | Connector and task status |
+| `mm2-offset-syncs.legacy-<topic>.internal` | Offset mappings between legacy and modern |
+| `legacy-<topic>.checkpoints.internal` | Translated consumer group positions |
+
+These topics belong exclusively to the demo's retired mirrors. Deleting them
+discards the state needed to resume replication. The task keeps both application
+topics and Kafka's `__consumer_offsets` and `__transaction_state` topics.
+
+**Cleanup permanently deletes the legacy data.** Decommissioning leaves three
+Kafka and three ZooKeeper volume claims in the `kafka` namespace. Cleanup
+deletes those claims and waits for the [storage provisioner](k8s/legacy/storageclass.yaml)
+to remove their volumes. Modern Kafka and PostgreSQL retain their data.
+
 ## How can replication be verified when offsets differ?
 
 For a live check, `mise run verify:replication points-earned` compares the

@@ -68,15 +68,6 @@ legacy_state() {
   kubectl get namespace kafka --ignore-not-found -o jsonpath='{.metadata.labels.migration-state}'
 }
 
-verify_retired() {
-  kubectl get statefulset -n kafka kafka zk -o json | jq -e '
-    (.items | length) == 2 and
-    all(.items[]; .spec.replicas == 0 and (.status.replicas // 0) == 0)' >/dev/null
-
-  kubectl get pvc -n kafka -o json | jq -e '
-    ([.items[] | select(.status.phase == "Bound")] | length) == 6' >/dev/null
-}
-
 require_open() {
   local marker
   marker=$(kubectl get configmap -n lab closing --ignore-not-found -o name)

@@ -5,10 +5,11 @@ set -euo pipefail
 #MISE depends=["check:k8s-cluster"]
 
 source .config/mise/lib/lab-helpers.sh
+source .config/mise/lib/legacy-retirement.sh
 
 if [[ $(legacy_state) == retired ]]; then
   verify_retired
-  lab_pass "Legacy retired. Six claims retained."
+  lab_pass "Legacy Kafka and ZooKeeper are retired."
   exit 0
 fi
 
