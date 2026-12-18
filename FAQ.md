@@ -96,6 +96,43 @@ stopping the checkpoint connector. Each cluster's committed group offset
 must match its side of the checkpoint. If either check fails, the script
 restarts the readers on the source.
 
+## Which ConfigMaps does the demo create, and which does Strimzi manage?
+
+The **migration tasks** create the following ConfigMaps (`namespace/name`).
+
+| ConfigMap | Purpose |
+| --- | --- |
+| `lab/<topic>-boundary` | Saves the destination cluster and the next offset in each partition just before the producer switches clusters. |
+| `modern/<topic>-<direction>-start` | Supplies the starting offsets for the return mirror. The direction is `reverse` after migration and `forward` after rollback. |
+| `lab/transition-lock` | Prevents concurrent changes. If a task is interrupted, check that it has stopped before clearing its lock. |
+| `lab/closing` | Blocks rollback after the live audit and lets an interrupted mirror shutdown resume. |
+| `lab/accepted` | Confirms that mirroring stopped and both applications still process new events on modern. Required to retire legacy. |
+
+Both `closing` and `accepted` store the PostgreSQL volume claim's unique ID
+so a new lab cannot reuse an earlier run's audit.
+
+The boundary records the **next offset to read**. Kafka Connect stores the
+**last offset read**. If `lab/points-earned-boundary` saves `500` for a partition
+on modern, the [return path script](.config/mise/lib/reverse-replication.sh)
+writes `499` to `modern/points-earned-reverse-start`. [Strimzi applies the offsets][connector-offsets]
+while the connector is stopped. The script verifies all six offsets before
+starting the mirror. Replication begins at `500` on that partition, skipping
+the history already copied from legacy.
+
+These offsets determine what MirrorMaker 2 copies. Checkpoints determine where
+application readers resume. Editing either ConfigMap can cause duplicates or gaps.
+
+**Strimzi** generates these ConfigMaps from the Kafka and MirrorMaker 2 resources.
+
+| ConfigMap | Purpose |
+| --- | --- |
+| `modern/kraft-brokers-*`, `modern/kraft-controllers-*` | Configures each Kafka broker and controller. |
+| `modern/kraft-entity-topic-operator-config` | Configures Topic Operator logging. |
+| `modern/*-mirrormaker2-config` | Configures each MirrorMaker 2 worker and its logging. |
+
+Change the Strimzi resources directly. The operator can overwrite manual edits
+to the ConfigMaps it generates.
+
 ## How can replication be verified when offsets differ?
 
 For a live check, `mise run verify:replication points-earned` compares the
@@ -113,3 +150,4 @@ can hide a missing event paired with a duplicate.
 [checkpoints]: https://kafka.apache.org/44/configuration/mirrormaker-configs/
 [connector-state]: https://github.com/strimzi/strimzi-kafka-operator/blob/main/documentation/modules/configuring/proc-manual-stop-pause-mirrormaker2-connector.adoc
 [checkpoint-filter]: https://github.com/apache/kafka/blob/4.4.0/connect/mirror/src/main/java/org/apache/kafka/connect/mirror/MirrorCheckpointTask.java#L193-L219
+[connector-offsets]: https://strimzi.io/blog/2024/11/04/managing-connector-offsets/#managing-offsets-for-mirrormaker
