@@ -38,7 +38,7 @@ ${step}2. 🚀 Start both applications on legacy${reset}
    mise run producers:start
    mise run apps:status
 
-   Producers keep running at 5,000 events/s each. Stop them between exercises
+   Each producer generates 5,000 events/s. Stop them between exercises
    with mise run producers:stop and restart them before continuing.
 
 ${step}3. 🪞 Mirror both topics to KRaft and check the live traffic${reset}
@@ -56,6 +56,7 @@ ${caution}4. 🧪 Optional failure drills before migration${reset}
    mise run test:consumer-replay page-views
 
 ${step}5. 🎯 Move points-earned while page-views stays on legacy${reset}
+   Only the points-earned producer restarts. It continues with the next event ID.
    mise run verify:replication points-earned
    mise run migrate:consumer-group points-earned
    mise run apps:status

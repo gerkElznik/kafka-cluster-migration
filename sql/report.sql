@@ -1,4 +1,4 @@
--- Use fresh applications only. Include both sides of each pause, and the
+-- Use fresh applications only. Include both sides of each handoff and the
 -- comparison stream. No samples on either side means an unknown interval.
 CREATE TEMP TABLE timings AS
 WITH samples AS (

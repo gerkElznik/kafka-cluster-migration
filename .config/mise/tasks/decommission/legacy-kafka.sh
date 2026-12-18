@@ -19,13 +19,15 @@ if [[ $(legacy_state) == retired ]]; then
   exit 0
 fi
 
-# Confirm both readers have moved before disconnecting legacy from Kafbat.
+# Confirm every workload will restart on modern before retiring legacy.
 lab_note "Retiring legacy Kafka and ZooKeeper while keeping their volumes"
 check_direct
 for stream in points-earned page-views; do
-  kubectl get deployment -n lab "$stream-consumer" -o json | jq -e '
-    any(.spec.template.spec.containers[0].env[]; .name == "CLUSTER" and .value == "modern")
-  ' >/dev/null || fail "$stream readers are still on legacy"
+  kubectl get deployment -n lab "$stream-producer" "$stream-consumer" -o json | jq -e '
+    (.items | length) == 2 and all(.items[];
+      any(.spec.template.spec.containers[0].env[]; .name == "CLUSTER" and .value == "modern")
+    )
+  ' >/dev/null || fail "Both $stream deployments must use CLUSTER=modern"
 done
 
 kubectl label namespace kafka migration-state=retiring --overwrite

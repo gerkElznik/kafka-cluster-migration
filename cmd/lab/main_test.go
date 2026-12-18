@@ -58,11 +58,22 @@ func TestOrder(t *testing.T) {
 }
 
 func TestSchedule(t *testing.T) {
-	if due(1, 30000001) != 150000 {
+	if newSchedule(0, 1).due(30000001) != 150000 {
 		t.Fatal("incorrect backlog")
 	}
 	if key(1) != key(keys+1) || makeEvent(points, keys+1, 1).Seq != 2 {
 		t.Fatal("key sequence changed")
+	}
+}
+
+func TestProducerRestart(t *testing.T) {
+	const sent, restart = 12345, 30_000_000
+	s := newSchedule(sent, restart)
+	if s.first != sent+1 || s.at(s.first) != restart+200 {
+		t.Fatal("restart must schedule the next event one interval after startup")
+	}
+	if s.due(restart) != sent || s.due(restart+1_000_000) != sent+rate {
+		t.Fatal("restart generated a backlog for downtime")
 	}
 }
 

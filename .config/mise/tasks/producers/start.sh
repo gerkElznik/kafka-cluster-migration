@@ -5,9 +5,9 @@ set -euo pipefail
 
 source .config/mise/lib/lab-helpers.sh
 check_cluster
+lock_transition
 
 lab_heading "Starting both producers at 5,000 events/s each"
 for topic in points-earned page-views; do
-  kubectl scale -n lab "deployment/$topic-producer" --replicas=1
-  kubectl rollout status -n lab "deployment/$topic-producer" --timeout=2m
+  start_producer "$topic"
 done

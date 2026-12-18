@@ -129,11 +129,17 @@ mise run migrate:producer points-earned
    with MM2's upstream positions and the destination commits with its downstream
    positions. It previews the next records without joining the group. Only then
    does the destination group take over. Watch for replay.
-3. While the producer is still on legacy, the new readers follow the mirror.
-   The writer switch holds new dispatch at the sender, finishes pending work,
-   checks the final replicated events, stops the data connector, records the
-   target log ends and moves publishing to KRaft. The generator's clock keeps
-   running and it catches up in sequence.
+3. Scale the producer to zero and let it finish pending writes. Check that the
+   last event ID matches on each partition, stop the mirror and check again.
+   Save the destination offsets for rollback, change the Deployment's `CLUSTER`
+   from `legacy` to `modern` and scale back to one. Confirm new writes on modern.
+
+Only the selected producer stops generating events. On restart it reads the
+last acknowledged ID from PostgreSQL and resumes with the next ID.
+
+An application that needs to keep accepting input can buffer it, drain pending
+writes, verify replication and switch Kafka clients in place before publishing
+the buffered events.
 
 For `points-earned`, checkpoint updates pause for 10,000 acknowledged events
 (about two seconds) while readers and replication continue. This helps the
@@ -257,9 +263,10 @@ a new lab. Teardown permanently removes the old one.
 
 ## Limits
 
-The schedule simulates retryable input. A real caller must keep requests
-until acknowledgment. If a producer dies with an unknown send outcome,
-the lab refuses to guess. Reconcile against the committed records before
-any retry. The timing checks use SQL batch timestamps on this one host.
-The demonstration cannot establish durability under loss of the source
-cluster, the shared disk or PostgreSQL.
+Real callers need buffering or retries during the restart. If a producer
+dies with an unknown send outcome, the lab blocks the restart. Check the
+committed records before retrying.
+
+The timing checks use SQL batch timestamps on this one host. The demonstration
+cannot establish durability under loss of the source cluster, the shared disk
+or PostgreSQL.

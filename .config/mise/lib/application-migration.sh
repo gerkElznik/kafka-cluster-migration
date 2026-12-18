@@ -48,15 +48,11 @@ inspect() {
   esac
 }
 
-signal_writer() {
-  kubectl exec -n lab "$producer" -- /lab signal "$1"
-}
-
 await_sql() {
   local condition=$1 deadline=$((SECONDS + 15))
 
   until [[ $(sql "SELECT ($condition) FROM streams WHERE topic = '$topic'") == t ]]; do
-    ((SECONDS < deadline)) || fail "Writer condition not met: $condition"
+    ((SECONDS < deadline)) || fail "${2:-Writer condition not met: $condition}"
     sleep .3
   done
 }
@@ -65,7 +61,7 @@ require_live() {
   local active measured
 
   active=$(sql "
-    SELECT NOT clean AND NOT paused AND last_ack > now() - interval '3 seconds'
+    SELECT NOT clean AND last_ack > now() - interval '3 seconds'
     FROM streams
     WHERE topic = '$topic'
   ")
@@ -175,11 +171,12 @@ move_readers() {
 }
 
 move_writer() {
-  local began ends
+  local began last_sent ends
 
   require_open
   check_direction
-  lab_heading "Moving the $topic producer ($writer → $dest)"
+  lab_heading "🔄 Moving the $topic producer ($writer → $dest)"
+  echo "Publishing pauses briefly while this producer restarts. The readers stay on $dest."
   kubectl get kafkamirrormaker2 -n modern "$flow" -o json | jq -e '
     .metadata.generation == .status.observedGeneration and
     any(.status.connectors[];
@@ -196,15 +193,19 @@ move_writer() {
   begin_phase writer
   began=$SECONDS
 
-  # Drain outstanding writes, then stop replication at a verified log boundary.
-  signal_writer pause
-  await_sql paused
-  lab_heading "$dest log end offsets by partition (P0–P5)"
-  inspect tail
+  lab_heading "Stopping $producer on $writer and waiting for pending writes"
+  kubectl scale -n lab "$producer" --replicas=0
+  wait_for_producer_stop "$topic"
+  last_sent=$(sql "SELECT sent FROM streams WHERE topic = '$topic'")
+
+  lab_heading "Checking that the final event IDs match on all six partitions"
+  inspect tail >/dev/null
+  lab_heading "Stopping $flow and rechecking the final event IDs"
   set_state "$flow" sourceConnector stopped
   ends=$(inspect tail)
 
   # The return path starts at the first record written directly to the destination.
+  echo "Saving $dest log end offsets for replication back to $writer (P0–P5) $ends"
   kubectl apply -n lab -f - <<YAML
 apiVersion: v1
 kind: ConfigMap
@@ -215,9 +216,11 @@ data:
   positions: '$ends'
 YAML
 
-  signal_writer "$dest"
-  await_sql "writer = '$dest' AND NOT paused"
-  await_sql "sent >= (extract(epoch FROM now()) * 1000000 - started) / 200 - 1000"
+  lab_heading "Restarting $producer with CLUSTER=$dest at event $((last_sent + 1))"
+  kubectl set env -n lab "$producer" CLUSTER="$dest"
+  start_producer "$topic"
+  await_sql "writer = '$dest' AND NOT clean AND sent > $last_sent" \
+    "No new $topic writes confirmed on $dest. Check the producer logs before retrying."
   end_phase
-  lab_success "✅ The $topic producer is writing to $dest. Handoff took $((SECONDS - began)) seconds."
+  lab_success "✅ New $topic writes confirmed on $dest. Handoff took $((SECONDS - began)) seconds."
 }

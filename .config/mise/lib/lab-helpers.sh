@@ -51,6 +51,19 @@ sql() {
   kubectl exec -n lab postgres-0 -- psql -U postgres -Atq -v ON_ERROR_STOP=1 -c "$1"
 }
 
+start_producer() {
+  local deployment="deployment/$1-producer"
+  kubectl scale -n lab "$deployment" --replicas=1
+  kubectl rollout status -n lab "$deployment" --timeout=2m
+}
+
+wait_for_producer_stop() {
+  local topic=$1
+  kubectl wait -n lab pod -l "app=$topic-producer" --for=delete --timeout=1m
+  [[ $(sql "SELECT clean FROM streams WHERE topic = '$topic'") == t ]] ||
+    fail "Could not confirm all $topic writes. Check the Kafka log before restarting."
+}
+
 legacy_state() {
   kubectl get namespace kafka --ignore-not-found -o jsonpath='{.metadata.labels.migration-state}'
 }

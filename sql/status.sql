@@ -9,7 +9,8 @@ WITH recent AS (
 ), progress AS (
     SELECT topic,sum(sequence) AS processed FROM heads GROUP BY topic
 )
-SELECT topic, writer, CASE WHEN clean THEN 'stopped' WHEN paused THEN 'paused' ELSE 'sending' END AS state,
+SELECT topic, writer,
+       CASE WHEN clean THEN 'stopped' WHEN last_ack IS NULL THEN 'starting' ELSE 'sending' END AS state,
        sent, CASE WHEN NOT clean THEN greatest(0, floor((extract(epoch FROM now())*1000000-started)/200)-sent) END AS pending,
        CASE WHEN NOT clean THEN greatest(0,round((extract(epoch FROM now())*1000000-started-(sent+1)*200)/1000,1)) END AS oldest_ms,
        acknowledged AS sent_s, cluster AS reader, deliveries, fresh AS fresh_s,

@@ -58,8 +58,6 @@ func audit(ctx context.Context, db *pgx.Conn, args []string) error {
 	return nil
 }
 
-type schedule struct{ first, origin int64 }
-
 func auditTopic(ctx context.Context, db *pgx.Conn, t string, final bool) error {
 	var n int64
 	var clean bool
@@ -145,7 +143,7 @@ func verifyLog(ctx context.Context, cluster, t string, n int64, final bool, sche
 			return nil
 		}
 		for _, s := range scheduleHistory {
-			if e.ID >= s.first && e.Scheduled == s.origin+e.ID*(1_000_000/rate) {
+			if e.ID >= s.first && e.Scheduled == s.at(e.ID) {
 				return log.add(e)
 			}
 			if e.ID >= s.first {

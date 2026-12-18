@@ -21,7 +21,6 @@ const (
 	keys       = 4096
 	partitions = 6
 	rate       = 5000
-	control    = "/tmp/dispatch"
 )
 
 var brokers = map[string]string{
@@ -84,19 +83,10 @@ func main() {
 		return
 	}
 	if os.Args[1] == "signal" {
-		if len(os.Args) != 3 {
-			log.Fatal("expected a signal")
+		if len(os.Args) != 3 || os.Args[2] != "crash" {
+			log.Fatal("expected signal crash")
 		}
-		mode := os.Args[2]
-		switch mode {
-		case "crash":
-			must(os.WriteFile("/tmp/crash", nil, 0600))
-		case "pause", "legacy", "modern", "stop":
-			must(os.WriteFile(control+".new", []byte(mode), 0600))
-			must(os.Rename(control+".new", control))
-		default:
-			log.Fatal("invalid signal")
-		}
+		must(os.WriteFile("/tmp/crash", nil, 0600))
 		return
 	}
 	db, err := pgx.Connect(ctx, os.Getenv("DATABASE_URL"))
@@ -109,7 +99,7 @@ func main() {
 	case "inspect":
 		must(inspect(ctx, db, os.Args[2:]))
 	case "producer":
-		must(produce(ctx, db, topic))
+		must(produce(ctx, db, topic, os.Getenv("CLUSTER")))
 	case "consumer":
 		must(consume(ctx, db, topic, os.Getenv("CLUSTER")))
 	default:
