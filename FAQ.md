@@ -81,10 +81,13 @@ while the group has no active readers there.
 [migration script](.config/mise/lib/application-migration.sh) chooses when to
 pause, resume and stop it.
 
-For `points-earned`, the script pauses checkpoint updates while Kafka
-acknowledges 10,000 more events. Readers and replication keep running.
-It then stops the source readers and resumes checkpoint updates. This gives
-MirrorMaker 2 a newer position to translate but can increase replay.
+For `points-earned`, the script pauses checkpoint updates while readers and
+replication keep running. Once each reader has committed at least 8,000 offsets
+past its checkpoint, the script stops the readers and resumes updates.
+
+MirrorMaker 2 [skips a checkpoint][checkpoint-filter] if the source offset
+advances but the translated destination offset stays the same or moves
+backward. Waiting for progress on every partition makes this less likely.
 `points-earned` ignores duplicate credits. `page-views` counts every delivery,
 so the script skips the pause for that topic.
 
@@ -109,3 +112,4 @@ can hide a missing event paired with a duplicate.
 [offsets]: https://kafka.apache.org/40/implementation/distribution/
 [checkpoints]: https://kafka.apache.org/44/configuration/mirrormaker-configs/
 [connector-state]: https://github.com/strimzi/strimzi-kafka-operator/blob/main/documentation/modules/configuring/proc-manual-stop-pause-mirrormaker2-connector.adoc
+[checkpoint-filter]: https://github.com/apache/kafka/blob/4.4.0/connect/mirror/src/main/java/org/apache/kafka/connect/mirror/MirrorCheckpointTask.java#L193-L219

@@ -20,6 +20,9 @@ type positions [partitions]int64
 const (
 	maxEventGap  int64 = rate * 2
 	maxOffsetGap int64 = 5000
+
+	// Older offset mappings become less precise as replication passes stopped readers.
+	minCheckpointAdvance int64 = 8000
 )
 
 func gaps(a, b positions) (diff positions) {
@@ -241,21 +244,32 @@ func inspect(ctx context.Context, db *pgx.Conn, args []string) error {
 	if t != points && t != views {
 		return errors.New("invalid topic")
 	}
-	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	timeout := 12 * time.Second
+	if mode == "advance" {
+		timeout = 25 * time.Second // Readers are still processing events.
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	a, b := client(from), client(to)
 	defer a.Close()
 	defer b.Close()
 	src, dst := kadm.NewClient(a), kadm.NewClient(b)
+	var lastErr error
 	for {
 		err := check(ctx, db, mode, t, from, to, src, dst)
 		if err == nil {
 			return nil
 		}
+		if ctx.Err() == context.DeadlineExceeded && lastErr != nil {
+			return fmt.Errorf("%s timed out after %s: %w", mode, timeout, lastErr)
+		}
 		if ctx.Err() != nil || mode == "status" {
 			return err
 		}
-		fmt.Fprintln(os.Stderr, err)
+		if mode != "advance" && (lastErr == nil || err.Error() != lastErr.Error()) {
+			fmt.Fprintln(os.Stderr, err)
+		}
+		lastErr = err
 		time.Sleep(400 * time.Millisecond)
 	}
 }
@@ -283,7 +297,8 @@ func check(ctx context.Context, db *pgx.Conn, mode, t, from, to string, src, dst
 		return err
 	}
 	var eventGaps positions
-	if mode == "tail" || mode == "ready" || mode == "active" || mode == "lag" {
+	readersOnSource := mode == "ready" || mode == "advance"
+	if mode == "tail" || readersOnSource || mode == "active" || mode == "lag" {
 		x, err := last(ctx, from, t, left)
 		if err != nil {
 			return err
@@ -312,7 +327,7 @@ func check(ctx context.Context, db *pgx.Conn, mode, t, from, to string, src, dst
 			return json.NewEncoder(os.Stdout).Encode(right)
 		}
 	}
-	up, err := group(ctx, src, t, mode == "ready")
+	up, err := group(ctx, src, t, readersOnSource)
 	if err != nil {
 		return err
 	}
@@ -329,18 +344,15 @@ func check(ctx context.Context, db *pgx.Conn, mode, t, from, to string, src, dst
 		fmt.Println("six destination members active", down)
 		return nil
 	}
-	if mode != "ready" && mode != "handoff" {
+	if !readersOnSource && mode != "handoff" {
 		return fmt.Errorf("unknown check %s", mode)
 	}
 	var lag positions
-	limit := maxOffsetGap
-	if mode == "handoff" {
-		limit = 0
-	} else {
+	if readersOnSource {
 		for p, n := range up {
 			lag[p] = max(0, left[p]-n)
-			if lag[p] > limit {
-				return fmt.Errorf("%s partition %d reader lag %d exceeds %d offsets", from, p, lag[p], limit)
+			if lag[p] > maxOffsetGap {
+				return fmt.Errorf("%s partition %d reader lag %d exceeds %d offsets", from, p, lag[p], maxOffsetGap)
 			}
 		}
 	}
@@ -348,16 +360,13 @@ func check(ctx context.Context, db *pgx.Conn, mode, t, from, to string, src, dst
 	if err != nil {
 		return err
 	}
-	sourceGaps, targetGaps := gaps(up, source), gaps(down, target)
-	for p := range source {
-		if source[p] <= 0 || target[p] <= 0 {
-			return fmt.Errorf("partition %d missing a valid checkpoint for %s-readers", p, t)
-		}
-		if sourceGaps[p] > limit || targetGaps[p] > limit {
-			return fmt.Errorf("partition %d: %s commit %d vs checkpoint %d, %s commit %d vs translated offset %d (limit %d apart)", p, from, up[p], source[p], to, down[p], target[p], limit)
-		}
+	if err := checkPositions(mode, t, from, to, up, down, source, target); err != nil {
+		return err
 	}
-	if mode == "handoff" {
+	switch mode {
+	case "advance":
+		return nil
+	case "handoff":
 		fmt.Fprintf(os.Stderr, "checkpoint %v -> %v\n", source, target)
 		return preview(ctx, db, to, t, down, right)
 	}
@@ -365,9 +374,33 @@ func check(ctx context.Context, db *pgx.Conn, mode, t, from, to string, src, dst
 	fmt.Printf("%s-readers has %d readers on %s and none on %s.\n\n", t, partitions, from, to)
 	fmt.Printf("%-36s    P0    P1    P2    P3    P4    P5  Limit\n", "Gap by partition")
 	printGaps("Latest event ID gap ("+from+"/"+to+")", eventGaps, maxEventGap)
-	printGaps(from+" reader lag (offsets)", lag, limit)
-	printGaps(from+" commit vs checkpoint offset", sourceGaps, limit)
-	printGaps(to+" commit vs translated offset", targetGaps, limit)
+	printGaps(from+" reader lag (offsets)", lag, maxOffsetGap)
+	printGaps(from+" commit vs checkpoint offset", gaps(up, source), maxOffsetGap)
+	printGaps(to+" commit vs translated offset", gaps(down, target), maxOffsetGap)
 	fmt.Printf("PASS  %s replication (%s -> %s)\n", t, from, to)
+	return nil
+}
+
+func checkPositions(mode, t, from, to string, up, down, source, target positions) error {
+	limit := maxOffsetGap
+	if mode == "handoff" {
+		limit = 0
+	}
+	sourceGaps, targetGaps := gaps(up, source), gaps(down, target)
+	for p := range source {
+		if source[p] <= 0 || target[p] <= 0 {
+			return fmt.Errorf("partition %d missing a valid checkpoint for %s-readers", p, t)
+		}
+		if mode == "advance" {
+			if n := up[p] - source[p]; n < minCheckpointAdvance {
+				return fmt.Errorf("partition %d advanced %d offsets past its checkpoint, need %d", p, n, minCheckpointAdvance)
+			}
+		} else if sourceGaps[p] > limit {
+			return fmt.Errorf("partition %d: %s commit %d vs checkpoint %d (limit %d apart)", p, from, up[p], source[p], limit)
+		}
+		if targetGaps[p] > limit {
+			return fmt.Errorf("partition %d: %s commit %d vs translated offset %d (limit %d apart)", p, to, down[p], target[p], limit)
+		}
+	}
 	return nil
 }

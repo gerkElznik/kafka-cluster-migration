@@ -141,12 +141,12 @@ An application that needs to keep accepting input can buffer it, drain pending
 writes, verify replication and switch Kafka clients in place before publishing
 the buffered events.
 
-For `points-earned`, checkpoint updates pause for 10,000 acknowledged events
-(about two seconds) while readers and replication continue. This helps the
-final offset on each partition translate to a newer position when checkpoints
-resume after the readers stop. The gap can increase replay, but duplicate
-credits are suppressed. `page-views` counts replays, so it keeps the normal
-checkpoint schedule and rejects stale sequences.
+For `points-earned`, checkpoint updates pause until each reader has committed
+at least 8,000 offsets past its checkpoint (about ten seconds). Replication
+continues. This helps MirrorMaker 2 translate each reader's final offset to
+a newer destination position. Duplicate credits are suppressed on replay.
+`page-views` counts replays, so it keeps the normal checkpoint schedule
+and rejects stale sequences.
 
 A blocked move requires investigation. Inspect `mise run apps:status`, the group in
 Kafbat and the affected task logs. Do not force an offset reset or resume an

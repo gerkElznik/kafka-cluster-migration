@@ -42,8 +42,6 @@ inspect() {
         esac
       done
       ;;
-    # The verifier can report the same mismatch every 400 ms.
-    handoff) "${check[@]}" 2>&1 | uniq >&2 ;;
     *) "${check[@]}" ;;
   esac
 }
@@ -120,7 +118,7 @@ resume_original() {
 }
 
 move_readers() {
-  local task=$1 before began stop_step=''
+  local task=$1 began stop_step=''
 
   require_open
   check_direction
@@ -135,12 +133,11 @@ move_readers() {
 
   # Give the final translation room to advance. Only loyalty can absorb replays.
   if [[ $topic == points-earned ]]; then
-    lab_note "1. Pausing checkpoint updates until Kafka acknowledges 10,000 more events"
-    echo "   This takes about 2 seconds. Readers and data replication keep running."
+    lab_note "1. Pausing checkpoint updates while readers and replication keep running"
+    echo "   Waiting for each reader to advance 8,000 offsets past its checkpoint (about 10 seconds)."
     trap 'set_state "$flow" checkpointConnector running; unlock_transition' EXIT
     set_state "$flow" checkpointConnector paused
-    before=$(sql "SELECT sent FROM streams WHERE topic = '$topic'")
-    await_sql "sent >= $before + 10000"
+    inspect advance || fail "Readers stayed on $writer. Resuming checkpoints. Check replication before retrying."
     stop_step='2. '
   fi
 

@@ -35,6 +35,65 @@ func TestCheckpoint(t *testing.T) {
 	}
 }
 
+func TestCheckpointAdvance(t *testing.T) {
+	var up, down, source, target positions
+	for p := range up {
+		source[p] = int64(20000 + p)
+		up[p] = source[p] + minCheckpointAdvance
+		target[p] = int64(30000 + p)
+	}
+	down = target
+	check := func(mode string) error {
+		return checkPositions(mode, points, "modern", "legacy", up, down, source, target)
+	}
+	if err := check("advance"); err != nil {
+		t.Fatal(err)
+	}
+	if check("ready") == nil || check("handoff") == nil {
+		t.Fatal("the paused checkpoint passed a normal replication or handoff check")
+	}
+	down[1] -= maxOffsetGap + 1
+	if check("advance") == nil {
+		t.Fatal("accepted a stale destination commit during the pause")
+	}
+	down = target
+	// Progress on other partitions cannot compensate for one slow reader.
+	up[0] += minCheckpointAdvance
+	up[5]--
+	if check("advance") == nil {
+		t.Fatal("stopped readers before all partitions advanced")
+	}
+	source[5] = up[5] + minCheckpointAdvance
+	if check("advance") == nil {
+		t.Fatal("accepted a checkpoint ahead of the reader")
+	}
+	source[5] = 0
+	if check("advance") == nil {
+		t.Fatal("accepted a missing checkpoint")
+	}
+}
+
+func TestHandoffRequiresExactOffsets(t *testing.T) {
+	source := positions{11, 12, 13, 14, 15, 16}
+	target := positions{21, 22, 23, 24, 25, 26}
+	up, down := source, target
+	check := func() error {
+		return checkPositions("handoff", points, "modern", "legacy", up, down, source, target)
+	}
+	if err := check(); err != nil {
+		t.Fatal(err)
+	}
+	up[0]++
+	if check() == nil {
+		t.Fatal("accepted a stale source checkpoint")
+	}
+	up = source
+	down[5]--
+	if check() == nil {
+		t.Fatal("accepted a stale destination commit")
+	}
+}
+
 func TestDuplicateCannotFillHole(t *testing.T) {
 	c := coverage{seen: make([]bool, 4)}
 	for _, n := range []int64{1, 1, 3} {
