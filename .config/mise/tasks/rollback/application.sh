@@ -11,7 +11,7 @@ check_cluster
 lock_transition
 
 select_stream "${usage_topic:?}"
-[[ "$writer" == modern ]] || fail "Already on legacy"
+[[ "$writer" == modern-kafka ]] || fail "Already on legacy-kafka"
 
 move_readers rollback:application
 move_writer

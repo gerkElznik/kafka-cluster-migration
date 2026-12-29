@@ -29,7 +29,7 @@ ${step}1. 🧱 Provision kind, ZooKeeper and Kafka, PostgreSQL, Strimzi and Kafb
    mise run setup:kafbat-ui
    mise run verify
 
-${step}2. 🚀 Start both applications on legacy${reset}
+${step}2. 🚀 Start both applications on legacy-kafka${reset}
    Start the Kafbat port forward in a second terminal.
    mise run kafbat-ui:port-forward
 
@@ -55,7 +55,7 @@ ${caution}4. 🧪 Optional failure drills before migration${reset}
    mise run test:consumer-replay points-earned
    mise run test:consumer-replay page-views
 
-${step}5. 🎯 Move points-earned while page-views stays on legacy${reset}
+${step}5. 🎯 Move points-earned while page-views stays on legacy-kafka${reset}
    Only the points-earned producer restarts. It continues with the next event ID.
    mise run verify:replication points-earned
    mise run migrate:consumer-group points-earned

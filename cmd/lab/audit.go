@@ -65,7 +65,7 @@ func auditTopic(ctx context.Context, db *pgx.Conn, t string, final bool) error {
 	if err := db.QueryRow(ctx, "select sent,clean,writer from streams where topic=$1", t).Scan(&n, &clean, &writer); err != nil {
 		return err
 	}
-	if n < 1 || writer != "modern" || final != clean {
+	if n < 1 || writer != "modern-kafka" || final != clean {
 		return fmt.Errorf("unexpected publisher state: %s sent=%d clean=%t", writer, n, clean)
 	}
 	rows, err := db.Query(ctx, "select first_id,origin_us from schedules where topic=$1 order by first_id desc", t)
@@ -88,7 +88,7 @@ func auditTopic(ctx context.Context, db *pgx.Conn, t string, final bool) error {
 	}
 	// Both logs must contain the same prefix before we give up rollback.
 	if !final {
-		if err := verifyLog(ctx, "legacy", t, n, false, scheduleHistory); err != nil {
+		if err := verifyLog(ctx, "legacy-kafka", t, n, false, scheduleHistory); err != nil {
 			return err
 		}
 	}

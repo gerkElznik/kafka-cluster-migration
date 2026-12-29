@@ -44,7 +44,7 @@ func TestCheckpointAdvance(t *testing.T) {
 	}
 	down = target
 	check := func(mode string) error {
-		return checkPositions(mode, points, "modern", "legacy", up, down, source, target)
+		return checkPositions(mode, points, "modern-kafka", "legacy-kafka", up, down, source, target)
 	}
 	if err := check("advance"); err != nil {
 		t.Fatal(err)
@@ -78,7 +78,7 @@ func TestHandoffRequiresExactOffsets(t *testing.T) {
 	target := positions{21, 22, 23, 24, 25, 26}
 	up, down := source, target
 	check := func() error {
-		return checkPositions("handoff", points, "modern", "legacy", up, down, source, target)
+		return checkPositions("handoff", points, "modern-kafka", "legacy-kafka", up, down, source, target)
 	}
 	if err := check(); err != nil {
 		t.Fatal(err)

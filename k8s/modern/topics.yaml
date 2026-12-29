@@ -3,7 +3,7 @@ kind: KafkaTopic
 metadata:
   name: points-earned
   labels:
-    strimzi.io/cluster: kraft
+    strimzi.io/cluster: modern-kafka
 spec:
   partitions: 6
   replicas: 3
@@ -17,7 +17,7 @@ kind: KafkaTopic
 metadata:
   name: page-views
   labels:
-    strimzi.io/cluster: kraft
+    strimzi.io/cluster: modern-kafka
 spec:
   partitions: 6
   replicas: 3

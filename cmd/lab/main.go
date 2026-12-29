@@ -24,8 +24,8 @@ const (
 )
 
 var brokers = map[string]string{
-	"legacy": "bootstrap.kafka.svc:9092",
-	"modern": "kraft-kafka-bootstrap.modern.svc:9092",
+	"legacy-kafka": "bootstrap.legacy.svc:9092",
+	"modern-kafka": "modern-kafka-kafka-bootstrap.modern.svc:9092",
 }
 
 type event struct {

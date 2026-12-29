@@ -7,7 +7,7 @@ set -euo pipefail
 source .config/mise/lib/lab-helpers.sh
 
 lab_heading "Checking committed Kafka records and PostgreSQL results"
-[[ $(sql "SELECT bool_and(clean AND writer = 'modern') FROM streams") == t ]] ||
+[[ $(sql "SELECT bool_and(clean AND writer = 'modern-kafka') FROM streams") == t ]] ||
   fail "Stop both publishers on KRaft first"
 
 # Wait for every key's last sequence to reach PostgreSQL.

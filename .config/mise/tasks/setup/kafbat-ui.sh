@@ -30,8 +30,8 @@ if [[ -z $state ]]; then
   reverse_endpoints=$(connect_endpoints reverse)
 
   legacy_cluster=$(cat <<YAML
-      - name: legacy
-        bootstrapServers: bootstrap.kafka.svc:9092
+      - name: legacy-kafka
+        bootstrapServers: bootstrap.legacy.svc:9092
         readOnly: true
         kafkaConnect: $reverse_endpoints
 YAML
@@ -54,8 +54,8 @@ yamlApplicationConfig:
   kafka:
     clusters:
 $legacy_cluster
-      - name: modern
-        bootstrapServers: kraft-kafka-bootstrap.modern.svc:9092
+      - name: modern-kafka
+        bootstrapServers: modern-kafka-kafka-bootstrap.modern.svc:9092
         readOnly: true
         kafkaConnect: $forward_endpoints
 YAML

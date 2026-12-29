@@ -10,7 +10,7 @@ check_cluster
 lock_transition
 require_open
 
-lab_heading "🪞 Starting replication for both topics (legacy → modern)"
+lab_heading "🪞 Starting replication for both topics (legacy-kafka → modern-kafka)"
 for topic in points-earned page-views; do
   kubectl get kafkamirrormaker2 -n modern -o json |
     safe_direction "$topic" "$topic-forward" || fail "Conflicting flow for $topic"

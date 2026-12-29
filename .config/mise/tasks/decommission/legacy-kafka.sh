@@ -25,12 +25,12 @@ check_direct
 for stream in points-earned page-views; do
   kubectl get deployment -n lab "$stream-producer" "$stream-consumer" -o json | jq -e '
     (.items | length) == 2 and all(.items[];
-      any(.spec.template.spec.containers[0].env[]; .name == "CLUSTER" and .value == "modern")
+      any(.spec.template.spec.containers[0].env[]; .name == "CLUSTER" and .value == "modern-kafka")
     )
-  ' >/dev/null || fail "Both $stream deployments must use CLUSTER=modern"
+  ' >/dev/null || fail "Both $stream deployments must use CLUSTER=modern-kafka"
 done
 
-kubectl label namespace kafka migration-state=retiring --overwrite
+kubectl label namespace legacy migration-state=retiring --overwrite
 mise run setup:kafbat-ui
 
 # Stop the Connect workers before shutting down their brokers.
@@ -47,12 +47,12 @@ check_direct
 
 # Shut down Kafka first. Keep all six claims so the source data remains available.
 for component in kafka zk; do
-  kubectl scale -n kafka "statefulset/$component" --replicas=0
-  kubectl wait -n kafka pod -l "name=$component" --for=delete --timeout=10m
+  kubectl scale -n legacy "statefulset/$component" --replicas=0
+  kubectl wait -n legacy pod -l "name=$component" --for=delete --timeout=10m
 done
 
 verify_retired
 check_direct
-kubectl label namespace kafka migration-state=retired --overwrite
+kubectl label namespace legacy migration-state=retired --overwrite
 
 lab_success "Kafka and ZooKeeper offline. All twelve KRaft partitions are still delivering."

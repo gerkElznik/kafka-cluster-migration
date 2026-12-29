@@ -5,6 +5,15 @@ Strimzi-managed Kafka 4.4.0 cluster. Practice rollback with one topic while
 the other keeps serving traffic. Then check the logs and PostgreSQL for
 missing events, replays and gaps of 30 seconds or more.
 
+| Kafka cluster in Kafbat and the applications | Kubernetes namespace | Metadata management |
+| --- | --- | --- |
+| `legacy-kafka` | `legacy` | Kafka 2.8.2 with three ZooKeeper servers |
+| `modern-kafka` | `modern` | Kafka 4.4.0 with three KRaft controllers managed by Strimzi |
+
+The `lab` namespace hosts the clients, PostgreSQL, the verifier and Kafbat.
+Use a fresh lab for this revision. A lab created with the earlier names has
+different Kubernetes resources, database values and MirrorMaker offsets.
+
 ## Start the lab
 
 Use Docker with a local socket and [mise](https://mise.jdx.dev/). Before trusting
@@ -24,15 +33,15 @@ mise run setup
 mise run verify
 ```
 
-One kind cluster hosts three workers labelled as separate zones. They share one
-Docker host. The Docker registry binds to loopback on port 5012. Run
+One kind Kubernetes cluster uses three workers labeled as separate zones to
+simulate production placement. All three share one Docker host. The Docker registry binds to loopback on port 5012. Run
 `mise exec -- kubectl get nodes` to use this checkout’s kubeconfig.
 
 Check available Docker disk space before a long run.
 Kafka requests 20 GiB per broker and PostgreSQL requests 50 GiB. The local
 provisioner shares the host disk. The lab keeps every SQL receipt.
 
-**Cleanup** — `mise run teardown` deletes the project cluster, volumes and registry.
+**Cleanup** `mise run teardown` deletes the project cluster, volumes and registry.
 
 ## The source
 
@@ -41,7 +50,7 @@ in [the StatefulSet](k8s/legacy/kafka.yaml). Clients must run inside kind becaus
 the brokers advertise pod IPs. These legacy settings allow unclean elections and
 writes with one in-sync replica. Keep this plaintext lab local.
 
-The lab shortens the original broker readiness delay from 180 to 10 seconds,
+The lab reduces the broker StatefulSet's `minReadySeconds` from 180 to 10 seconds,
 retains 180 seconds for shutdown and requests 20 GiB per broker for sustained runs.
 The local registry preserves the original image pull policy.
 The [legacy Kafka task](.config/mise/tasks/setup/legacy-kafka.sh) uses Kafka's
@@ -99,10 +108,10 @@ includes the Helm values and attaches each Connect endpoint to its destination
 cluster. Kafbat is read-only. Strimzi owns the connectors.
 
 Each topic has two MirrorMaker 2 instances. For example, `points-earned-forward`
-copies data from legacy to KRaft and `points-earned-reverse` handles the return
+copies data from `legacy-kafka` to `modern-kafka` and `points-earned-reverse` handles the return
 path. Only one direction runs at a time. The [template](k8s/kafka-mirrormaker2-replication.yaml)
-preserves topic names and reads committed events. It was decided to use
-exactly-once replication in MirrorMaker 2 to prevent duplicate records during
+preserves topic names and reads committed events. The source connector
+requires exactly-once replication to prevent duplicate records during
 connector recovery. Config and ACL copying are disabled. The source remains
 authoritative until the writer moves.
 
@@ -132,7 +141,7 @@ mise run migrate:producer points-earned
 3. Scale the producer to zero and let it finish pending writes. Check that the
    last event ID matches on each partition, stop the mirror and check again.
    Save the destination offsets for rollback, change the Deployment's `CLUSTER`
-   from `legacy` to `modern` and scale back to one. Confirm new writes on modern.
+   from `legacy-kafka` to `modern-kafka` and scale back to one. Confirm new writes on `modern-kafka`.
 
 Only the selected producer stops generating events. On restart it reads the
 last acknowledged ID from PostgreSQL and resumes with the next ID.
@@ -185,7 +194,7 @@ destination makes switching back without a verified return path unsafe.
 
 ## Rehearse failures and verify the results
 
-With both streams running on legacy and both forward mirrors caught up, try
+With both streams running on `legacy-kafka` and both forward mirrors caught up, try
 these before the first move. Allow the groups to recover between drills.
 
 ```sh

@@ -15,8 +15,8 @@ load_acceptance() {
 legacy_claims=(datadir-kafka-{0..2} datadir-zk-{0..2})
 
 legacy_storage() {
-  kubectl get pvc,pv -n kafka -o json | jq -c --args '
-    def legacy: .namespace == "kafka" and (.name as $name | $ARGS.positional | index($name) != null);
+  kubectl get pvc,pv -n legacy -o json | jq -c --args '
+    def legacy: .namespace == "legacy" and (.name as $name | $ARGS.positional | index($name) != null);
     {
       claims: [.items[] | select(.kind == "PersistentVolumeClaim" and (.metadata | legacy))],
       volumes: [.items[] | select(.kind == "PersistentVolume" and (.spec.claimRef | legacy))]
@@ -25,7 +25,7 @@ legacy_storage() {
 }
 
 verify_legacy_offline() {
-  kubectl get statefulset -n kafka kafka zk -o json | jq -e '
+  kubectl get statefulset -n legacy kafka zk -o json | jq -e '
     (.items | length) == 2 and
     all(.items[]; .spec.replicas == 0 and (.status.replicas // 0) == 0)' >/dev/null ||
     fail "Legacy Kafka and ZooKeeper must both be stopped"
@@ -34,7 +34,7 @@ verify_legacy_offline() {
 verify_retired() {
   local storage
   verify_legacy_offline
-  storage=$(kubectl get namespace kafka -o jsonpath='{.metadata.labels.migration-storage}')
+  storage=$(kubectl get namespace legacy -o jsonpath='{.metadata.labels.migration-storage}')
   if [[ $storage == removed ]]; then
     legacy_storage | jq -e '.claims == [] and .volumes == []' >/dev/null ||
       fail "Legacy storage still exists after cleanup"
@@ -46,7 +46,7 @@ verify_retired() {
 
 check_legacy_storage() {
   verify_legacy_offline
-  kubectl get pods -n kafka -o json | jq -e --args '
+  kubectl get pods -n legacy -o json | jq -e --args '
     all(.items[].spec.volumes[]?.persistentVolumeClaim.claimName // empty;
         . as $name | $ARGS.positional | index($name) == null)
   ' "${legacy_claims[@]}" >/dev/null || fail "A pod still uses legacy storage"
@@ -64,13 +64,13 @@ check_legacy_storage() {
 }
 
 remove_legacy_storage() {
-  if [[ $(kubectl get namespace kafka -o jsonpath='{.metadata.labels.migration-storage}') == removed ]]; then
+  if [[ $(kubectl get namespace legacy -o jsonpath='{.metadata.labels.migration-storage}') == removed ]]; then
     verify_retired
     return
   fi
   check_legacy_storage
   lab_note "Permanently deleting the retired Kafka and ZooKeeper data"
-  kubectl delete pvc -n kafka "${legacy_claims[@]}" --ignore-not-found --timeout=2m
+  kubectl delete pvc -n legacy "${legacy_claims[@]}" --ignore-not-found --timeout=2m
 
   local deadline=$((SECONDS + 120)) storage
   while true; do
@@ -79,14 +79,14 @@ remove_legacy_storage() {
     ((SECONDS < deadline)) || fail "Legacy storage is still being reclaimed. Check the persistent volumes."
     sleep 1
   done
-  kubectl label namespace kafka migration-storage=removed --overwrite
+  kubectl label namespace legacy migration-storage=removed --overwrite
 }
 
 check_direct() {
   local stream since
   for stream in points-earned page-views; do
     select_stream "$stream"
-    [[ $writer == modern ]] || fail "$stream is still on legacy"
+    [[ $writer == modern-kafka ]] || fail "$stream is still on legacy-kafka"
     require_live
     inspect direct
   done
@@ -96,7 +96,7 @@ check_direct() {
   await_sql "12 = (
     SELECT count(DISTINCT (topic, part))
     FROM receipts
-    WHERE cluster = 'modern' AND fresh AND applied_at > '$since'
+    WHERE cluster = 'modern-kafka' AND fresh AND applied_at > '$since'
   )"
 }
 

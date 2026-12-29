@@ -11,12 +11,12 @@ select_stream() {
 
   writer=$(sql "SELECT writer FROM streams WHERE topic = '$topic'")
   case "$writer" in
-    legacy)
-      dest=modern
+    legacy-kafka)
+      dest="modern-kafka"
       direction=forward
       ;;
-    modern)
-      dest=legacy
+    modern-kafka)
+      dest="legacy-kafka"
       direction=reverse
       ;;
     *) fail "No known writer for $topic" ;;

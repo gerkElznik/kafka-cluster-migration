@@ -2,20 +2,20 @@
 # Each topic and direction gets independent offsets and checkpoints.
 render_mirror() {
   local stream=$1 direction=$2 state=$3
-  local legacy=bootstrap.kafka.svc:9092
-  local modern=kraft-kafka-bootstrap.modern.svc:9092
+  local legacy=bootstrap.legacy.svc:9092
+  local modern=modern-kafka-kafka-bootstrap.modern.svc:9092
   local source target source_address target_address
 
   case "$direction" in
     forward)
-      source=legacy
-      target=modern
+      source="legacy-kafka"
+      target="modern-kafka"
       source_address=$legacy
       target_address=$modern
       ;;
     reverse)
-      source=modern
-      target=legacy
+      source="modern-kafka"
+      target="legacy-kafka"
       source_address=$modern
       target_address=$legacy
       ;;

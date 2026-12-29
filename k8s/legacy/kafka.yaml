@@ -64,7 +64,7 @@ spec:
             - "mkdir -p /var/lib/kafka/logs && KAFKA_DEBUG=true exec kafka-server-start.sh /opt/kafka/config/server.properties \
               --override broker.id=$((100+${HOSTNAME##*-})) \
               --override listeners=PLAINTEXT://:9092 \
-              --override zookeeper.connect=zk-0.zk.kafka.svc.cluster.local:2181,zk-1.zk.kafka.svc.cluster.local:2181,zk-2.zk.kafka.svc.cluster.local:2181 \
+              --override zookeeper.connect=zk-0.zk.legacy.svc.cluster.local:2181,zk-1.zk.legacy.svc.cluster.local:2181,zk-2.zk.legacy.svc.cluster.local:2181 \
               --override zookeeper.session.timeout.ms=12000 \
               --override zookeeper.set.acl=false \
               --override log.dirs=/var/lib/kafka/logs \

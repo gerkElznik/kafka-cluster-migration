@@ -34,25 +34,25 @@ topics=(
   points-earned-forward-config
   points-earned-forward-offsets
   points-earned-forward-status
-  legacy-points-earned.checkpoints.internal
-  mm2-offset-syncs.legacy-points-earned.internal
+  legacy-kafka-points-earned.checkpoints.internal
+  mm2-offset-syncs.legacy-kafka-points-earned.internal
   page-views-forward-config
   page-views-forward-offsets
   page-views-forward-status
-  legacy-page-views.checkpoints.internal
-  mm2-offset-syncs.legacy-page-views.internal
+  legacy-kafka-page-views.checkpoints.internal
+  mm2-offset-syncs.legacy-kafka-page-views.internal
 )
 pattern=$(IFS='|'; echo "${topics[*]}")
 pattern="^(${pattern//./[.]})$"
 broker=$(kubectl get pod -n modern -l pool=broker -o jsonpath='{.items[0].metadata.name}')
 migration_topics() {
   kubectl exec -n modern "$broker" -c kafka -- /opt/kafka/bin/kafka-topics.sh \
-    --bootstrap-server kraft-kafka-bootstrap:9092 --topic "$pattern" "$@"
+    --bootstrap-server modern-kafka-kafka-bootstrap:9092 --topic "$pattern" "$@"
 }
 
 remaining=$(migration_topics --list)
 if [[ -n $remaining ]]; then
-  lab_note "Deleting these migration topics on modern"
+  lab_note "Deleting these migration topics on modern-kafka"
   printf '%s\n' "$remaining"
   migration_topics --delete --if-exists
   deadline=$((SECONDS + 60))

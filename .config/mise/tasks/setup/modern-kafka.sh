@@ -19,7 +19,7 @@ fullReconciliationIntervalMs: 10000
 YAML
 
 kubectl apply -n modern -f k8s/modern/cluster.yaml
-kubectl wait -n modern kafka/kraft \
+kubectl wait -n modern kafka/modern-kafka \
   --for=condition=Ready \
   --timeout=12m
 

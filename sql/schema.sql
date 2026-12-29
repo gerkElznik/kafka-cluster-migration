@@ -1,7 +1,7 @@
 -- One continuous sequence per topic. Stopping and starting preserves progress.
 CREATE TABLE IF NOT EXISTS streams (
     topic text PRIMARY KEY, started bigint, sent bigint NOT NULL DEFAULT 0,
-    writer text NOT NULL DEFAULT 'legacy', clean boolean DEFAULT true,
+    writer text NOT NULL DEFAULT 'legacy-kafka', clean boolean DEFAULT true,
     last_ack timestamptz
 );
 INSERT INTO streams(topic) VALUES ('points-earned'), ('page-views') ON CONFLICT DO NOTHING;

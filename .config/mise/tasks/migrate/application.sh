@@ -11,7 +11,7 @@ check_cluster
 lock_transition
 
 select_stream "${usage_topic:?}"
-[[ "$writer" == legacy ]] || fail "Already on KRaft"
+[[ "$writer" == legacy-kafka ]] || fail "Already on KRaft"
 
 move_readers migrate:application
 move_writer

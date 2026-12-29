@@ -72,7 +72,7 @@ spec:
               name: leader-election
           env:
             - name: ZOO_SERVERS
-              value: "server.1=zk-0.zk.kafka.svc.cluster.local:2888:3888;2181 server.2=zk-1.zk.kafka.svc.cluster.local:2888:3888;2181 server.3=zk-2.zk.kafka.svc.cluster.local:2888:3888;2181"
+              value: "server.1=zk-0.zk.legacy.svc.cluster.local:2888:3888;2181 server.2=zk-1.zk.legacy.svc.cluster.local:2888:3888;2181 server.3=zk-2.zk.legacy.svc.cluster.local:2888:3888;2181"
             - name: ZOO_STANDALONE_ENABLED
               value: "false"
             - name: ZOO_ADMINSERVER_ENABLED

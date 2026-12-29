@@ -26,7 +26,7 @@ kubectl get kafkatopic -n modern points-earned page-views -o json | jq -e '
 # Compare the declared topics with what Kafka actually serves.
 broker=$(kubectl get pod -n modern -l pool=broker -o jsonpath='{.items[0].metadata.name}')
 kubectl exec -n modern "$broker" -c kafka -- /opt/kafka/bin/kafka-topics.sh \
-  --bootstrap-server kraft-kafka-bootstrap:9092 \
+  --bootstrap-server modern-kafka-kafka-bootstrap:9092 \
   --describe \
   --topic 'points-earned|page-views' |
   awk '

@@ -1,6 +1,6 @@
 # Kafka migration FAQ
 
-## Why can Kafbat show more messages on legacy after the producer moves to modern?
+## Why can Kafbat show more messages on legacy-kafka after the producer moves to modern-kafka?
 
 For `points-earned`, [Kafbat][kafbat] sums `end offset − start offset` across
 all six partitions. This includes committed events, aborted writes and
@@ -62,7 +62,7 @@ and the [primary key on `credits.event_id`](sql/schema.sql) prevents a second cr
 
 ## How are checkpoints used to move a consumer group between clusters?
 
-The same event can have different offsets on legacy and modern. For each
+The same event can have different offsets on `legacy-kafka` and `modern-kafka`. For each
 partition, Apache Kafka's [MirrorMaker 2][checkpoints] records a **checkpoint**
 in an internal topic. It pairs the group's committed offset on the source
 with the offset where the group can resume on the destination.
@@ -106,14 +106,14 @@ The **migration tasks** create the following ConfigMaps (`namespace/name`).
 | `modern/<topic>-<direction>-start` | Supplies the starting offsets for the return mirror. The direction is `reverse` after migration and `forward` after rollback. |
 | `lab/transition-lock` | Prevents concurrent changes. If a task is interrupted, check that it has stopped before clearing its lock. |
 | `lab/closing` | Blocks rollback after the live audit and lets an interrupted mirror shutdown resume. |
-| `lab/accepted` | Confirms that mirroring stopped and both applications still process new events on modern. Required to retire legacy. |
+| `lab/accepted` | Confirms that mirroring stopped and both applications still process new events on `modern-kafka`. Required to retire legacy. |
 
 Both `closing` and `accepted` store the PostgreSQL volume claim's unique ID
 so a new lab cannot reuse an earlier run's audit.
 
 The boundary records the **next offset to read**. Kafka Connect stores the
 **last offset read**. If `lab/points-earned-boundary` saves `500` for a partition
-on modern, the [return path script](.config/mise/lib/reverse-replication.sh)
+on `modern-kafka`, the [return path script](.config/mise/lib/reverse-replication.sh)
 writes `499` to `modern/points-earned-reverse-start`. [Strimzi applies the offsets][connector-offsets]
 while the connector is stopped. The script verifies all six offsets before
 starting the mirror. Replication begins at `500` on that partition, skipping
@@ -126,8 +126,8 @@ application readers resume. Editing either ConfigMap can cause duplicates or gap
 
 | ConfigMap | Purpose |
 | --- | --- |
-| `modern/kraft-brokers-*`, `modern/kraft-controllers-*` | Configures each Kafka broker and controller. |
-| `modern/kraft-entity-topic-operator-config` | Configures Topic Operator logging. |
+| `modern/modern-kafka-brokers-*`, `modern/modern-kafka-controllers-*` | Configures each Kafka broker and controller. |
+| `modern/modern-kafka-entity-topic-operator-config` | Configures Topic Operator logging. |
 | `modern/*-mirrormaker2-config` | Configures each MirrorMaker 2 worker and its logging. |
 
 Change the Strimzi resources directly. The operator can overwrite manual edits
@@ -138,7 +138,7 @@ to the ConfigMaps it generates.
 Run `mise run cleanup:mirrormaker2` only after legacy retirement and successful
 final verification. It removes the four retired `KafkaMirrorMaker2` resources.
 Kubernetes removes their dependent resources, including the StrimziPodSets.
-The task also deletes ten Kafka topics on modern, five each for `points-earned`
+The task also deletes ten Kafka topics on `modern-kafka`, five each for `points-earned`
 and `page-views`.
 
 | Topic | What it stored |
@@ -146,15 +146,15 @@ and `page-views`.
 | `<topic>-forward-config` | Connector and task configurations |
 | `<topic>-forward-offsets` | Where the forward connectors could resume copying |
 | `<topic>-forward-status` | Connector and task status |
-| `mm2-offset-syncs.legacy-<topic>.internal` | Offset mappings between legacy and modern |
-| `legacy-<topic>.checkpoints.internal` | Translated consumer group positions |
+| `mm2-offset-syncs.legacy-kafka-<topic>.internal` | Offset mappings between `legacy-kafka` and `modern-kafka` |
+| `legacy-kafka-<topic>.checkpoints.internal` | Translated consumer group positions |
 
 These topics belong exclusively to the demo's retired mirrors. Deleting them
 discards the state needed to resume replication. The task keeps both application
 topics and Kafka's `__consumer_offsets` and `__transaction_state` topics.
 
 **Cleanup permanently deletes the legacy data.** Decommissioning leaves three
-Kafka and three ZooKeeper volume claims in the `kafka` namespace. Cleanup
+Kafka and three ZooKeeper volume claims in the `legacy` namespace. Cleanup
 deletes those claims and waits for the [storage provisioner](k8s/legacy/storageclass.yaml)
 to remove their volumes. Modern Kafka and PostgreSQL retain their data.
 

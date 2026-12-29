@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-#MISE description="Build Kafka 2.8.2 and start the ZooKeeper ensemble and brokers"
+#MISE description="Build Kafka 2.8.2 and start the ZooKeeper servers and brokers"
 
 source .config/mise/lib/lab-helpers.sh
 check_cluster
@@ -22,17 +22,17 @@ kubectl apply -f - <<'YAML'
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: kafka
+  name: legacy
 YAML
 
 kubectl apply -f k8s/legacy/storageclass.yaml
 
 # Kafka registers its brokers with ZooKeeper at startup.
-kubectl apply -n kafka -f k8s/legacy/zookeeper.yaml
-kubectl rollout status -n kafka statefulset/zk --timeout=5m
+kubectl apply -n legacy -f k8s/legacy/zookeeper.yaml
+kubectl rollout status -n legacy statefulset/zk --timeout=5m
 
-kubectl apply -n kafka -f k8s/legacy/kafka.yaml
-kubectl rollout status -n kafka statefulset/kafka --timeout=15m
+kubectl apply -n legacy -f k8s/legacy/kafka.yaml
+kubectl rollout status -n legacy statefulset/kafka --timeout=15m
 
 # On the source cluster, an operator creates each topic with the Kafka CLI.
 for topic in points-earned page-views; do

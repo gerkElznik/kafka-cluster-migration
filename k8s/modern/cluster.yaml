@@ -3,7 +3,7 @@ kind: KafkaNodePool
 metadata:
   name: controllers
   labels:
-    strimzi.io/cluster: kraft
+    strimzi.io/cluster: modern-kafka
 spec:
   replicas: 3
   roles: [controller]
@@ -36,7 +36,7 @@ kind: KafkaNodePool
 metadata:
   name: brokers
   labels:
-    strimzi.io/cluster: kraft
+    strimzi.io/cluster: modern-kafka
 spec:
   replicas: 3
   roles: [broker]
@@ -67,7 +67,7 @@ spec:
 apiVersion: kafka.strimzi.io/v1
 kind: Kafka
 metadata:
-  name: kraft
+  name: modern-kafka
 spec:
   kafka:
     version: 4.4.0

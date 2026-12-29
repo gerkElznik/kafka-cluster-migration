@@ -43,7 +43,7 @@ render_manifest() {
 }
 
 legacy_cli() {
-  kubectl exec -n kafka kafka-0 -- \
+  kubectl exec -n legacy kafka-0 -- \
     env JMX_PORT= KAFKA_HEAP_OPTS=-Xmx128M LOG_DIR=/tmp "$@"
 }
 
@@ -65,7 +65,7 @@ wait_for_producer_stop() {
 }
 
 legacy_state() {
-  kubectl get namespace kafka --ignore-not-found -o jsonpath='{.metadata.labels.migration-state}'
+  kubectl get namespace legacy --ignore-not-found -o jsonpath='{.metadata.labels.migration-state}'
 }
 
 require_open() {

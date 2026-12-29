@@ -11,11 +11,11 @@ cat <<'TEXT'
 Both clusters use the same topic name. If forward and reverse replication
 ran at the same time, the same records could circulate indefinitely.
 
-  legacy/points-earned
+  legacy-kafka/points-earned
            ↓
-  modern/points-earned
+  modern-kafka/points-earned
            ↓
-  legacy/points-earned
+  legacy-kafka/points-earned
            ↓
           ...
 
