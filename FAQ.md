@@ -7,8 +7,8 @@ all six partitions. This includes committed events, aborted writes and
 transaction markers.
 
 [MirrorMaker 2](k8s/kafka-mirrormaker2-replication.yaml) reads committed events
-and groups them into its own transactions on the destination. Legacy can
-therefore have more transaction markers than modern even when both clusters
+and groups them into its own transactions on the destination. `legacy-kafka` can
+therefore have more transaction markers than `modern-kafka` even when both Kafka clusters
 contain identical committed events.
 
 ## Does `read_uncommitted` change how Kafka stores transaction markers?
@@ -18,7 +18,7 @@ No. Kafka writes markers even when no consumers are running. Both
 For transactional writes, `read_committed` returns only committed events.
 `read_uncommitted` also exposes events from open or aborted transactions.
 
-The [loyalty producer](cmd/lab/producer.go) deliberately aborts its first
+The [`points-earned` producer](cmd/lab/producer.go) deliberately aborts its first
 transaction on startup and retries the same event IDs. Consider two events
 in one partition.
 
@@ -57,8 +57,9 @@ skips the marker at 105.
 
 The [demo consumer](cmd/lab/consumer.go) commits the credit in PostgreSQL
 before it commits the Kafka offset. The `mise run test:consumer-replay points-earned`
-drill crashes a reader between those commits. Kafka delivers the record again,
-and the [primary key on `credits.event_id`](sql/schema.sql) prevents a second credit.
+drill crashes a reader between those commits. Kafka delivers the record again.
+The primary key on `credits.event_id` catches the duplicate and
+[`ON CONFLICT DO NOTHING`](sql/schema.sql) skips the insert without an error.
 
 ## How are checkpoints used to move a consumer group between clusters?
 
@@ -117,7 +118,7 @@ on `modern-kafka`, the [return path script](.config/mise/lib/reverse-replication
 writes `499` to `modern/points-earned-reverse-start`. [Strimzi applies the offsets][connector-offsets]
 while the connector is stopped. The script verifies all six offsets before
 starting the mirror. Replication begins at `500` on that partition, skipping
-the history already copied from legacy.
+the history already copied from `legacy-kafka`.
 
 These offsets determine what MirrorMaker 2 copies. Checkpoints determine where
 application readers resume. Editing either ConfigMap can cause duplicates or gaps.

@@ -5,14 +5,16 @@ Strimzi-managed Kafka 4.4.0 cluster. Practice rollback with one topic while
 the other keeps serving traffic. Then check the logs and PostgreSQL for
 missing events, replays and gaps of 30 seconds or more.
 
+[Follow the migration in Kafbat](docs/walkthrough.md) for screenshots, an
+11-second clip of a consumer group joining the new Kafka cluster and the
+final PostgreSQL results.
+
 | Kafka cluster in Kafbat and the applications | Kubernetes namespace | Metadata management |
 | --- | --- | --- |
 | `legacy-kafka` | `legacy` | Kafka 2.8.2 with three ZooKeeper servers |
 | `modern-kafka` | `modern` | Kafka 4.4.0 with three KRaft controllers managed by Strimzi |
 
 The `lab` namespace hosts the clients, PostgreSQL, the verifier and Kafbat.
-Use a fresh lab for this revision. A lab created with the earlier names has
-different Kubernetes resources, database values and MirrorMaker offsets.
 
 ## Start the lab
 
@@ -34,14 +36,18 @@ mise run verify
 ```
 
 One kind Kubernetes cluster uses three workers labeled as separate zones to
-simulate production placement. All three share one Docker host. The Docker registry binds to loopback on port 5012. Run
+simulate production placement. All three share one Docker host.
+The Docker registry binds to loopback on port 5012. Run
 `mise exec -- kubectl get nodes` to use this checkout’s kubeconfig.
+
+For sizing, the [sample run](docs/walkthrough.md#resource-usage) peaked at
+about 12.4 CPU cores and 18.3 GiB of memory across the lab containers.
 
 Check available Docker disk space before a long run.
 Kafka requests 20 GiB per broker and PostgreSQL requests 50 GiB. The local
 provisioner shares the host disk. The lab keeps every SQL receipt.
 
-**Cleanup** `mise run teardown` deletes the project cluster, volumes and registry.
+When finished, `mise run teardown` deletes the kind cluster, volumes and registry.
 
 ## The source
 
@@ -74,8 +80,8 @@ group has six members. Leave the consumers running until the SQL receipts
 catch up. Start and stop preserve the sequence within the life of this lab.
 Stop producers when idle. Ten minutes generates six million events.
 
-* Loyalty points uses a transactional producer and a unique credit per event.
-* Page views disables producer idempotence and increments a counter per delivery.
+* `points-earned` uses a transactional producer and a unique credit per event.
+* `page-views` disables producer idempotence and increments a counter per delivery.
   Its sequence is for ordering and verification. A replay can increment twice.
 
 Readers apply [a SQL batch](sql/schema.sql) in PostgreSQL 18 before committing Kafka offsets.
