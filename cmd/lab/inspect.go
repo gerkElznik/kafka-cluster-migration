@@ -370,13 +370,13 @@ func check(ctx context.Context, db *pgx.Conn, mode, t, from, to string, src, dst
 		fmt.Fprintf(os.Stderr, "checkpoint %v -> %v\n", source, target)
 		return preview(ctx, db, to, t, down, right)
 	}
-	fmt.Printf("Both clusters have %d partitions with 3 in-sync replicas each.\n", partitions)
+	fmt.Printf("On both Kafka clusters, %s has %d partitions with 3 in-sync replicas each.\n", t, partitions)
 	fmt.Printf("%s-readers has %d readers on %s and none on %s.\n\n", t, partitions, from, to)
 	fmt.Printf("%-36s    P0    P1    P2    P3    P4    P5  Limit\n", "Gap by partition")
-	printGaps("Latest event ID gap ("+from+"/"+to+")", eventGaps, maxEventGap)
+	printGaps("Latest event ID gap", eventGaps, maxEventGap)
 	printGaps(from+" reader lag (offsets)", lag, maxOffsetGap)
-	printGaps(from+" commit vs checkpoint offset", gaps(up, source), maxOffsetGap)
-	printGaps(to+" commit vs translated offset", gaps(down, target), maxOffsetGap)
+	printGaps(from+" commit vs checkpoint", gaps(up, source), maxOffsetGap)
+	printGaps(to+" commit vs translation", gaps(down, target), maxOffsetGap)
 	fmt.Printf("PASS  %s replication (%s -> %s)\n", t, from, to)
 	return nil
 }
