@@ -46,9 +46,10 @@ in the original direction.
 
 ## Roll back and move again
 
-[Watch the consumer group rejoin modern-kafka after rollback (MP4, 11 seconds)](media/kafbat/points-earned-handoff.mp4).
-The clip shows Kafbat sampled once a second.  Watch **State** and **Members**
-as the group goes from `EMPTY` to `PREPARING_REBALANCE` to `STABLE`.
+The [Kafbat recording](media/kafbat/points-earned-handoff.mp4) shows six
+consumers rejoining `points-earned-readers` on `modern-kafka` after rollback.
+Watch **State** and **Members** as the consumer group goes from `EMPTY`
+to `PREPARING_REBALANCE` to `STABLE`.
 The lag display refreshes separately.
 
 [![Six members joining points-earned-readers during the rebalance](media/kafbat/points-earned-rebalance.png)](media/kafbat/points-earned-handoff.mp4)
